@@ -17,6 +17,7 @@ import type { ApiResponse } from '@/server/dtos/response.dto';
 import type { RecordingDetailDto } from '@/server/schemas/recording.schema';
 import type { SummaryData } from '@/components/organisms/summary-viewer';
 import type { SummaryVersionItem } from '@/components/molecules/summary-version-tabs';
+import type { RecordingTabKey } from '@/components/molecules/recording-tabs';
 import type { SummaryVersionResponse } from '@/server/dtos/summary.dto';
 import type { TranscriptSegmentDTO } from '@/server/dtos/recording.dto';
 import type { CommentResponse, CreateCommentRequest } from '@/server/dtos/comment.dto';
@@ -42,7 +43,7 @@ export function useRecordingDetail(recordingId: string) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Active Main Tab
-  const [activeTab, setActiveTab] = useState<'summary' | 'transcript' | 'chapters' | 'analytics'>('summary');
+  const [activeTab, setActiveTab] = useState<RecordingTabKey>('summary');
 
   // Speaker rename modal state
   const [renameSpeakerId, setRenameSpeakerId] = useState<string | null>(null);

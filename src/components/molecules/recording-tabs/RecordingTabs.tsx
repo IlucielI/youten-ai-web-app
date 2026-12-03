@@ -6,18 +6,20 @@ import {
   FileText,
   UserCheck,
   ListOrdered,
+  Images,
   BarChart3,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/locales';
 
-export type RecordingTabKey = 'summary' | 'transcript' | 'chapters' | 'analytics';
+export type RecordingTabKey = 'summary' | 'transcript' | 'chapters' | 'visuals' | 'analytics';
 
 export interface RecordingTabsProps {
   activeTab: RecordingTabKey;
   onTabChange: (tab: RecordingTabKey) => void;
   segmentsCount?: number;
   chaptersCount?: number;
+  keyframesCount?: number;
   className?: string;
 }
 
@@ -25,6 +27,7 @@ export function RecordingTabs({
   onTabChange,
   segmentsCount,
   chaptersCount,
+  keyframesCount,
   className,
 }: RecordingTabsProps) {
   const { t } = useTranslation();
@@ -70,6 +73,19 @@ export function RecordingTabs({
         <span>
           {t('recording.tabs.chapters')}
           {typeof chaptersCount === 'number' && chaptersCount > 0 ? ` (${chaptersCount})` : ''}
+        </span>
+      </TabsTrigger>
+
+      <TabsTrigger
+        value="visuals"
+        data-testid="tab-trigger-visuals"
+        onClick={() => onTabChange('visuals')}
+        className="flex items-center gap-2 text-xs font-semibold px-3.5 py-1.5 shrink-0"
+      >
+        <Images className="w-3.5 h-3.5" />
+        <span>
+          {t('recording.tabs.visuals')}
+          {typeof keyframesCount === 'number' && keyframesCount > 0 ? ` (${keyframesCount})` : ''}
         </span>
       </TabsTrigger>
 
