@@ -324,3 +324,29 @@ export const UpdateTranscriptSegmentRequestSchema = z.object({
 });
 export type UpdateTranscriptSegmentRequestInput = z.infer<typeof UpdateTranscriptSegmentRequestSchema>;
 
+/**
+ * -----------------------------------------------------------------------------
+ * 5. Video Keyframes Schemas
+ * -----------------------------------------------------------------------------
+ */
+
+export const VideoKeyframeSchema = z.object({
+  id: z.string().uuid(),
+  recording_id: z.string().uuid(),
+  timestamp_seconds: z.number().nonnegative(),
+  timestamp_formatted: z.string(),
+  s3_image_url: z.string(),
+  cue_type: z.string(),
+  title: z.string(),
+  extracted_text: z.string(),
+  visual_summary: z.string(),
+  metadata: z.record(z.string(), z.unknown()).nullable().optional(),
+  confidence: z.number().nonnegative(),
+  sequence_order: z.number().int().nonnegative(),
+  created_at: z.string(),
+});
+export type VideoKeyframeDto = z.infer<typeof VideoKeyframeSchema>;
+
+export const VideoKeyframesResponseSchema = z.array(VideoKeyframeSchema);
+export type VideoKeyframesResponseDto = z.infer<typeof VideoKeyframesResponseSchema>;
+

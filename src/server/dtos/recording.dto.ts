@@ -217,5 +217,21 @@ export interface UpdateTranscriptSegmentRequest {
   ownership_token?: string;
 }
 
+export interface VideoKeyframeDTO {
+  id: string;
+  recording_id: string;
+  timestamp_seconds: number;
+  timestamp_formatted: string;
+  s3_image_url: string;
+  cue_type: string;
+  title: string;
+  extracted_text: string;
+  visual_summary: string;
+  metadata?: Record<string, unknown> | null;
+  confidence: number;
+  sequence_order: number;
+  created_at: string;
+}
+
 export type ImportUrlRequest = ImportURLRequest;
 export type RecordingListItem = RecordingListItemDTO;

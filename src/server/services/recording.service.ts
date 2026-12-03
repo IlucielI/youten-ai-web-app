@@ -24,6 +24,7 @@ import {
   RegenerateSummaryRequest,
   UpdateTranscriptSegmentRequest,
   TranscriptSegmentDTO,
+  VideoKeyframeDTO,
 } from '../dtos';
 import { ApiResponse, PaginatedResponse, BaseResponse } from '../dtos/response.dto';
 
@@ -110,6 +111,18 @@ export class RecordingService implements IRecordingService {
     ownershipToken?: string
   ): Promise<ApiResponse<SummaryVersionResponse>> {
     return this.summaryRepo.activateSummaryVersion(id, versionId, ownershipToken);
+  }
+
+  async getKeyframes(
+    id: string,
+    ownershipToken?: string,
+    authHeader?: string
+  ): Promise<ApiResponse<VideoKeyframeDTO[]>> {
+    return this.recordingRepo.getKeyframes(id, ownershipToken, authHeader);
+  }
+
+  async getSharedKeyframes(shareToken: string): Promise<ApiResponse<VideoKeyframeDTO[]>> {
+    return this.recordingRepo.getSharedKeyframes(shareToken);
   }
 }
 

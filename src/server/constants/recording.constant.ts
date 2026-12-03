@@ -167,3 +167,17 @@ export const SupportedMimeTypes = [
 ] as const;
 
 export type SupportedMimeType = (typeof SupportedMimeTypes)[number];
+
+export const VisualCueType = {
+  SLIDE_CHANGE: 'SLIDE_CHANGE',
+  CODE_EDITOR: 'CODE_EDITOR',
+  DIAGRAM: 'DIAGRAM',
+  TERMINAL: 'TERMINAL',
+  CHART: 'CHART',
+  WHITEBOARD: 'WHITEBOARD',
+  DOCUMENT: 'DOCUMENT',
+  SCREEN_SHARE: 'SCREEN_SHARE',
+  OTHER: 'OTHER',
+} as const;
+
+export type VisualCueType = (typeof VisualCueType)[keyof typeof VisualCueType];

@@ -63,6 +63,8 @@ describe('RecordingService', () => {
     updateSpeakers: vi.fn(),
     regenerateSummary: vi.fn(),
     updateTranscriptSegment: vi.fn(),
+    getKeyframes: vi.fn(),
+    getSharedKeyframes: vi.fn(),
   };
 
   const service = new RecordingService(mockRepo);
@@ -235,5 +237,49 @@ describe('RecordingService', () => {
     const res = await svc.activateSummaryVersion('rec-123', 'ver-1', 'tok-abc');
     expect(mockSummaryRepo.activateSummaryVersion).toHaveBeenCalledWith('rec-123', 'ver-1', 'tok-abc');
     expect(res.data?.is_active).toBe(true);
+  });
+
+  it('delegates getKeyframes to repository', async () => {
+    mockRepo.getKeyframes = vi.fn().mockResolvedValue({
+      status: ResponseStatus.SUCCESS,
+      code: ResponseCode.SUCCESS,
+      message: 'Keyframes retrieved',
+      data: [
+        {
+          id: '33333333-3333-4333-8333-333333333333',
+          recording_id: 'rec-123',
+          timestamp_seconds: 10,
+          timestamp_formatted: '00:10',
+          s3_image_url: 'https://s3.example.com/kf.jpg',
+          cue_type: 'SLIDE_CHANGE',
+          title: 'Intro Slide',
+          extracted_text: 'Welcome',
+          visual_summary: 'Title slide',
+          confidence: 0.9,
+          sequence_order: 1,
+          created_at: new Date().toISOString(),
+        },
+      ],
+      timestamp: new Date().toISOString(),
+    });
+
+    const res = await service.getKeyframes('rec-123', 'tok-123', 'Bearer jwt');
+    expect(mockRepo.getKeyframes).toHaveBeenCalledWith('rec-123', 'tok-123', 'Bearer jwt');
+    expect(res.data).toHaveLength(1);
+    expect(res.data?.[0].title).toBe('Intro Slide');
+  });
+
+  it('delegates getSharedKeyframes to repository', async () => {
+    mockRepo.getSharedKeyframes = vi.fn().mockResolvedValue({
+      status: ResponseStatus.SUCCESS,
+      code: ResponseCode.SUCCESS,
+      message: 'Shared keyframes retrieved',
+      data: [],
+      timestamp: new Date().toISOString(),
+    });
+
+    const res = await service.getSharedKeyframes('share-token-abc');
+    expect(mockRepo.getSharedKeyframes).toHaveBeenCalledWith('share-token-abc');
+    expect(res.status).toBe(ResponseStatus.SUCCESS);
   });
 });
