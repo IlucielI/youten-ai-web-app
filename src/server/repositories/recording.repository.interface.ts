@@ -19,6 +19,7 @@ import {
   RegenerateSummaryRequest,
   UpdateTranscriptSegmentRequest,
   TranscriptSegmentDTO,
+  VideoKeyframeDTO,
 } from '../dtos';
 import { ApiResponse, PaginatedResponse, BaseResponse } from '../dtos/response.dto';
 
@@ -45,4 +46,10 @@ export interface IRecordingRepository {
     payload: RegenerateSummaryRequest,
     ownershipToken?: string
   ): Promise<ApiResponse<SummaryVersionResponse>>;
+  getKeyframes(
+    id: string,
+    ownershipToken?: string,
+    authHeader?: string
+  ): Promise<ApiResponse<VideoKeyframeDTO[]>>;
+  getSharedKeyframes(shareToken: string): Promise<ApiResponse<VideoKeyframeDTO[]>>;
 }

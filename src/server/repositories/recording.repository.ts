@@ -23,6 +23,7 @@ import {
   RegenerateSummaryRequest,
   UpdateTranscriptSegmentRequest,
   TranscriptSegmentDTO,
+  VideoKeyframeDTO,
 } from '../dtos';
 import { ApiResponse, PaginatedResponse, BaseResponse } from '../dtos/response.dto';
 import { ResponseStatus, ResponseCode } from '../constants';
@@ -247,6 +248,34 @@ export class RecordingRepository implements IRecordingRepository {
       ownershipToken,
       timeoutMs: 120000,
     });
+  }
+
+  async getKeyframes(
+    id: string,
+    ownershipToken?: string,
+    authHeader?: string
+  ): Promise<ApiResponse<VideoKeyframeDTO[]>> {
+    if (this.useMock) {
+      return this.successResponse([], 'Keyframes retrieved successfully');
+    }
+    const headers: Record<string, string> = {};
+    if (ownershipToken) {
+      headers['x-ownership-token'] = ownershipToken;
+    }
+    if (authHeader) {
+      headers['authorization'] = authHeader;
+    }
+    return this.http.get<ApiResponse<VideoKeyframeDTO[]>>(`/v1/recordings/${id}/keyframes`, {
+      headers,
+      ownershipToken,
+    });
+  }
+
+  async getSharedKeyframes(shareToken: string): Promise<ApiResponse<VideoKeyframeDTO[]>> {
+    if (this.useMock) {
+      return this.successResponse([], 'Shared keyframes retrieved successfully');
+    }
+    return this.http.get<ApiResponse<VideoKeyframeDTO[]>>(`/v1/recordings/shared/${shareToken}/keyframes`);
   }
 
   private successResponse<T>(data: T, message: string): ApiResponse<T> {

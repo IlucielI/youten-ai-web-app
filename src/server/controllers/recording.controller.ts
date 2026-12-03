@@ -69,6 +69,15 @@ export class RecordingController extends BaseController {
     });
   }
 
+  async getKeyframes(req: Request, id: string): Promise<NextResponse> {
+    return this.handle(req, async () => {
+      const url = new URL(req.url);
+      const token = url.searchParams.get('token') || req.headers.get('x-ownership-token') || undefined;
+      const authHeader = req.headers.get('authorization') || undefined;
+      return this.recordingService.getKeyframes(id, token, authHeader);
+    });
+  }
+
   async delete(req: Request, id: string): Promise<NextResponse> {
     return this.handle(req, async () => {
       return this.recordingService.deleteRecording(id);
@@ -111,6 +120,12 @@ export class RecordingController extends BaseController {
   async getShared(req: Request, token: string): Promise<NextResponse> {
     return this.handle(req, async () => {
       return this.recordingService.getSharedRecording(token);
+    });
+  }
+
+  async getSharedKeyframes(req: Request, token: string): Promise<NextResponse> {
+    return this.handle(req, async () => {
+      return this.recordingService.getSharedKeyframes(token);
     });
   }
 

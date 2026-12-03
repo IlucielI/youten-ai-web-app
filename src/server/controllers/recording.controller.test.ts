@@ -65,6 +65,8 @@ describe('RecordingController', () => {
     listSummaryVersions: vi.fn(),
     activateSummaryVersion: vi.fn(),
     updateTranscriptSegment: vi.fn(),
+    getKeyframes: vi.fn(),
+    getSharedKeyframes: vi.fn(),
   };
 
   const controller = new RecordingController(mockService);
@@ -578,6 +580,89 @@ describe('RecordingController', () => {
       const res = await controller.proxyUpload(req);
       expect(res.status).toBe(502);
       fetchSpy.mockRestore();
+    });
+  });
+
+  describe('keyframes', () => {
+    const sampleKeyframe = {
+      id: '33333333-3333-4333-8333-333333333333',
+      recording_id: '11111111-1111-4111-8111-111111111111',
+      timestamp_seconds: 12.5,
+      timestamp_formatted: '00:12',
+      s3_image_url: 'https://s3.example.com/keyframes/kf-1.jpg',
+      cue_type: 'SLIDE_CHANGE',
+      title: 'Architecture Overview',
+      extracted_text: 'BFF -> Core API',
+      visual_summary: 'System architecture diagram',
+      metadata: { slide_number: 1 },
+      confidence: 0.95,
+      sequence_order: 1,
+      created_at: new Date().toISOString(),
+    };
+
+    it('getKeyframes forwards ownership token from header or query and authorization header', async () => {
+      mockService.getKeyframes = vi.fn().mockResolvedValue({
+        status: ResponseStatus.SUCCESS,
+        code: ResponseCode.SUCCESS,
+        message: 'Keyframes retrieved',
+        data: [sampleKeyframe],
+        timestamp: new Date().toISOString(),
+      });
+
+      const req = new Request('http://localhost/api/recordings/rec-123/keyframes?token=tok-query', {
+        method: 'GET',
+        headers: {
+          authorization: 'Bearer jwt-token-123',
+        },
+      });
+
+      const res = await controller.getKeyframes(req, 'rec-123');
+      expect(res.status).toBe(200);
+      const json = await res.json();
+      expect(json.data).toHaveLength(1);
+      expect(json.data[0].title).toBe('Architecture Overview');
+      expect(mockService.getKeyframes).toHaveBeenCalledWith('rec-123', 'tok-query', 'Bearer jwt-token-123');
+    });
+
+    it('getKeyframes falls back to x-ownership-token header when query param is absent', async () => {
+      mockService.getKeyframes = vi.fn().mockResolvedValue({
+        status: ResponseStatus.SUCCESS,
+        code: ResponseCode.SUCCESS,
+        message: 'Keyframes retrieved',
+        data: [],
+        timestamp: new Date().toISOString(),
+      });
+
+      const req = new Request('http://localhost/api/recordings/rec-123/keyframes', {
+        method: 'GET',
+        headers: {
+          'x-ownership-token': 'tok-header',
+        },
+      });
+
+      const res = await controller.getKeyframes(req, 'rec-123');
+      expect(res.status).toBe(200);
+      expect(mockService.getKeyframes).toHaveBeenCalledWith('rec-123', 'tok-header', undefined);
+    });
+
+    it('getSharedKeyframes delegates share token to service', async () => {
+      mockService.getSharedKeyframes = vi.fn().mockResolvedValue({
+        status: ResponseStatus.SUCCESS,
+        code: ResponseCode.SUCCESS,
+        message: 'Shared keyframes retrieved',
+        data: [sampleKeyframe],
+        timestamp: new Date().toISOString(),
+      });
+
+      const req = new Request('http://localhost/api/recordings/shared/share-tok-1/keyframes', {
+        method: 'GET',
+      });
+
+      const res = await controller.getSharedKeyframes(req, 'share-tok-1');
+      expect(res.status).toBe(200);
+      const json = await res.json();
+      expect(json.data).toHaveLength(1);
+      expect(mockService.getSharedKeyframes).toHaveBeenCalledWith('share-tok-1');
     });
   });
 });
