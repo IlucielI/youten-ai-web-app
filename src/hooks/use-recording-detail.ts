@@ -19,7 +19,7 @@ import type { SummaryData } from '@/components/organisms/summary-viewer';
 import type { SummaryVersionItem } from '@/components/molecules/summary-version-tabs';
 import type { RecordingTabKey } from '@/components/molecules/recording-tabs';
 import type { SummaryVersionResponse } from '@/server/dtos/summary.dto';
-import type { TranscriptSegmentDTO } from '@/server/dtos/recording.dto';
+import type { TranscriptSegmentDTO, VideoKeyframeDTO } from '@/server/dtos/recording.dto';
 import type { CommentResponse, CreateCommentRequest } from '@/server/dtos/comment.dto';
 import type { RecordingAnalyticsDTO } from '@/server/dtos/analytics.dto';
 import type { UserProfileResponse } from '@/server/dtos/auth.dto';
@@ -76,6 +76,10 @@ export function useRecordingDetail(recordingId: string) {
   const [selectedCommentSegment, setSelectedCommentSegment] = useState<TranscriptSegmentDTO | null>(null);
   const [comments, setComments] = useState<CommentResponse[]>([]);
 
+  // Visual Keyframes State
+  const [keyframes, setKeyframes] = useState<VideoKeyframeDTO[]>([]);
+  const [isKeyframesLoading, setIsKeyframesLoading] = useState<boolean>(false);
+
   // Permissions
   const { canExportPdf } = usePermissions(currentUser);
 
@@ -87,6 +91,7 @@ export function useRecordingDetail(recordingId: string) {
 
   // Check authenticated user profile after recording loads (used for guest claim UI & Pro PDF export gating)
   const loadedRecordingId = recording?.id;
+  const loadedRecordingStatus = recording?.status;
   useEffect(() => {
     if (!loadedRecordingId) return;
     let mounted = true;
@@ -107,6 +112,32 @@ export function useRecordingDetail(recordingId: string) {
       mounted = false;
     };
   }, [loadedRecordingId]);
+
+  // Fetch visual keyframes once completed recording is loaded (degrades gracefully on error/empty)
+  useEffect(() => {
+    if (!loadedRecordingId || loadedRecordingStatus !== RecordingStatus.COMPLETED) return;
+    let isMounted = true;
+    const ownershipToken = getStoredGuestToken(loadedRecordingId);
+    setIsKeyframesLoading(true);
+    apiFetch<ApiResponse<VideoKeyframeDTO[]>>(`/api/recordings/${loadedRecordingId}/keyframes`, {
+      headers: ownershipToken ? { 'x-ownership-token': ownershipToken } : undefined,
+    })
+      .then((res) => {
+        if (!isMounted) return;
+        setKeyframes(Array.isArray(res?.data) ? res.data : []);
+      })
+      .catch(() => {
+        if (!isMounted) return;
+        setKeyframes([]);
+      })
+      .finally(() => {
+        if (isMounted) setIsKeyframesLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [loadedRecordingId, loadedRecordingStatus]);
 
   const handleManualClaim = useCallback(async () => {
     if (!recording) return;
@@ -687,6 +718,8 @@ export function useRecordingDetail(recordingId: string) {
     handleManualClaim,
     canExportPdf,
     comments,
+    keyframes,
+    isKeyframesLoading,
     isCommentDrawerOpen,
     setIsCommentDrawerOpen,
     selectedCommentSegment,

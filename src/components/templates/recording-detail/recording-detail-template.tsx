@@ -22,6 +22,7 @@ import { RecordingHeader } from '@/components/organisms/recording-header';
 import { RecordingTabs } from '@/components/molecules/recording-tabs';
 import { GuestWarningBanner } from '@/components/molecules/guest-warning-banner';
 import { TranscriptCanvas } from '@/components/organisms/transcript-canvas';
+import { VisualKeyframesGallery } from '@/components/organisms/visual-keyframes-gallery';
 import { useTranslation } from '@/locales';
 import { cn } from '@/lib/utils';
 import { usePlayerStore } from '@/stores/player.store';
@@ -73,6 +74,8 @@ export const RecordingDetailTemplate: React.FC<RecordingDetailTemplateProps> = (
     handleManualClaim,
     canExportPdf,
     comments,
+    keyframes,
+    isKeyframesLoading,
     isCommentDrawerOpen,
     setIsCommentDrawerOpen,
     selectedCommentSegment,
@@ -180,7 +183,7 @@ export const RecordingDetailTemplate: React.FC<RecordingDetailTemplateProps> = (
               isChatOpen && 'lg:max-w-[calc(100%-400px)]'
             )}
           >
-            {/* 4-Tab Navigation */}
+            {/* 5-Tab Navigation */}
             <Tabs
               value={activeTab}
               onValueChange={(val) => setActiveTab(val as typeof activeTab)}
@@ -191,6 +194,7 @@ export const RecordingDetailTemplate: React.FC<RecordingDetailTemplateProps> = (
                 onTabChange={setActiveTab}
                 segmentsCount={recording.segments?.length}
                 chaptersCount={recording.chapters?.length}
+                keyframesCount={keyframes.length}
                 className="mb-6"
               />
 
@@ -279,7 +283,21 @@ export const RecordingDetailTemplate: React.FC<RecordingDetailTemplateProps> = (
                 </div>
               </TabsContent>
 
-              {/* Tab 4: Analytics Canvas */}
+              {/* Tab 4: Visual Keyframes Gallery */}
+              <TabsContent
+                value="visuals"
+                data-testid="visuals-tab-content"
+                className="space-y-4 mt-0"
+              >
+                <VisualKeyframesGallery
+                  keyframes={keyframes}
+                  isLoading={isKeyframesLoading}
+                  currentTime={currentTime}
+                  onSeek={(time) => seek(time)}
+                />
+              </TabsContent>
+
+              {/* Tab 5: Analytics Canvas */}
               <TabsContent
                 value="analytics"
                 data-testid="analytics-tab-content"
