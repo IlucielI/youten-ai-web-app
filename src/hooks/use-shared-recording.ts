@@ -4,7 +4,7 @@ import { usePlayerStore } from '@/stores/player.store';
 import { useChatStore } from '@/stores/chat.store';
 import { apiFetch } from '@/lib/api-client';
 import { ApiResponse } from '@/server/dtos/response.dto';
-import type { SharedRecordingResponse } from '@/server/dtos/recording.dto';
+import type { SharedRecordingResponse, VideoKeyframeDTO } from '@/server/dtos/recording.dto';
 import type { ChatMessageResponseDto } from '@/server/schemas/chat.schema';
 import { ChatRole } from '@/server/constants';
 import { ExportFormat } from '@/server/constants/recording.constant';
@@ -28,6 +28,8 @@ export function useSharedRecording({ token }: UseSharedRecordingOptions) {
   const [recording, setRecording] = useState<SharedRecordingResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [keyframes, setKeyframes] = useState<VideoKeyframeDTO[]>([]);
+  const [isKeyframesLoading, setIsKeyframesLoading] = useState<boolean>(false);
 
   // User Auth State
   const currentUser = useAuthStore((state) => state.user);
@@ -99,6 +101,32 @@ export function useSharedRecording({ token }: UseSharedRecordingOptions) {
       isMounted = false;
     };
   }, [token, setAudioUrl]);
+
+  /**
+   * Fetch visual keyframes for the shared recording (degrades gracefully on error/empty).
+   */
+  useEffect(() => {
+    if (!token || !recording?.id) return;
+
+    let isMounted = true;
+    setIsKeyframesLoading(true);
+    apiFetch<ApiResponse<VideoKeyframeDTO[]>>(`/api/recordings/shared/${token}/keyframes`)
+      .then((res) => {
+        if (!isMounted) return;
+        setKeyframes(Array.isArray(res?.data) ? res.data : []);
+      })
+      .catch(() => {
+        if (!isMounted) return;
+        setKeyframes([]);
+      })
+      .finally(() => {
+        if (isMounted) setIsKeyframesLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [token, recording?.id]);
 
   /**
    * Initialize isolated Ask AI session and restore chat history for share link visitor.
@@ -217,6 +245,8 @@ export function useSharedRecording({ token }: UseSharedRecordingOptions) {
     recording,
     isLoading,
     errorMessage,
+    keyframes,
+    isKeyframesLoading,
     currentUser,
     handleLogout,
     activeTab,

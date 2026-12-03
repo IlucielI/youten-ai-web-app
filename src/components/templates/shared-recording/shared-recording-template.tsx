@@ -23,6 +23,7 @@ import { SummaryViewer } from '@/components/organisms/summary-viewer';
 import { TranscriptSegment } from '@/components/molecules/transcript-segment';
 import { ChapterList } from '@/components/organisms/chapters-list';
 import { HighlightsGrid } from '@/components/organisms/highlights-grid';
+import { VisualKeyframesGallery } from '@/components/organisms/visual-keyframes-gallery';
 import { AudioPlayer } from '@/components/organisms/audio-player';
 import { Footer } from '@/components/organisms/footer';
 import { ThemeToggle } from '@/components/molecules/theme-toggle';
@@ -42,6 +43,8 @@ export const SharedRecordingTemplate: React.FC<SharedRecordingTemplateProps> = (
     recording,
     isLoading,
     errorMessage,
+    keyframes,
+    isKeyframesLoading,
     currentUser,
     handleLogout,
     activeTab,
@@ -232,6 +235,7 @@ export const SharedRecordingTemplate: React.FC<SharedRecordingTemplateProps> = (
                 onTabChange={setActiveTab}
                 segmentsCount={recording.segments?.length}
                 chaptersCount={recording.chapters?.length}
+                keyframesCount={keyframes.length}
                 className="mb-6"
               />
 
@@ -317,7 +321,17 @@ export const SharedRecordingTemplate: React.FC<SharedRecordingTemplateProps> = (
                 )}
               </TabsContent>
 
-              {/* TAB 4: ANALYTICS */}
+              {/* TAB 4: VISUAL KEYFRAMES */}
+              <TabsContent value="visuals" data-testid="visuals-tab-content" className="outline-none">
+                <VisualKeyframesGallery
+                  keyframes={keyframes}
+                  isLoading={isKeyframesLoading}
+                  currentTime={currentTime}
+                  onSeek={(time) => seek(time)}
+                />
+              </TabsContent>
+
+              {/* TAB 5: ANALYTICS */}
               <TabsContent value="analytics" data-testid="analytics-tab-content" className="outline-none">
                 <AnalyticsCards
                   analytics={recording.analytics_data as unknown as RecordingAnalyticsDTO}
