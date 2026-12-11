@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/atoms/car
 import { Badge } from '@/components/atoms/badge';
 import { Activity, ShieldAlert, CheckCircle2, AlertTriangle, XCircle, Clock, Users, MessageSquare } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { MeetingIntelligenceSections } from './meeting-intelligence-sections';
 
 export interface DailyStandupRendererProps {
   data: DailyStandupStructuredData;
@@ -164,6 +165,12 @@ export function DailyStandupRenderer({ data, className }: DailyStandupRendererPr
           </CardContent>
         </Card>
       )}
+
+      <MeetingIntelligenceSections
+        ambiguityAlerts={data.ambiguity_alerts}
+        crossTeamDependencies={data.cross_team_dependencies}
+        stakeholderTranslations={data.stakeholder_translations}
+      />
     </div>
   );
 }

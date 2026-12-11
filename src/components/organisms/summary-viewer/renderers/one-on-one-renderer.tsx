@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/atoms/car
 import { Badge } from '@/components/atoms/badge';
 import { HeartHandshake, Smile, Meh, Frown, AlertTriangle, Trophy, AlertOctagon, MessageSquare, Sparkles, UserCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { MeetingIntelligenceSections } from './meeting-intelligence-sections';
 
 export interface OneOnOneRendererProps {
   data: OneOnOneStructuredData;
@@ -207,6 +208,12 @@ export function OneOnOneRenderer({ data, className }: OneOnOneRendererProps) {
           </div>
         </div>
       )}
+
+      <MeetingIntelligenceSections
+        ambiguityAlerts={data.ambiguity_alerts}
+        crossTeamDependencies={data.cross_team_dependencies}
+        stakeholderTranslations={data.stakeholder_translations}
+      />
     </div>
   );
 }

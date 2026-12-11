@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/atoms/car
 import { Badge } from '@/components/atoms/badge';
 import { CheckCircle2, Calendar, Users, Target, Activity, ShieldAlert } from 'lucide-react';
 import { DiscussionTopicsSection } from './discussion-topics-section';
+import { MeetingIntelligenceSections } from './meeting-intelligence-sections';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/locales';
 
@@ -262,6 +263,12 @@ export function MomRenderer({ data, className }: MomRendererProps) {
           </Card>
         )}
       </div>
+
+      <MeetingIntelligenceSections
+        ambiguityAlerts={data.ambiguity_alerts}
+        crossTeamDependencies={data.cross_team_dependencies}
+        stakeholderTranslations={data.stakeholder_translations}
+      />
     </div>
   );
 }

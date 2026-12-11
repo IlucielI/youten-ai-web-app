@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/atoms/car
 import { Badge } from '@/components/atoms/badge';
 import { Cpu, CheckCircle2, XCircle, ShieldCheck, Zap, Server, AlertTriangle, ListTodo, ShieldAlert } from 'lucide-react';
 import { DiscussionTopicsSection } from './discussion-topics-section';
+import { MeetingIntelligenceSections } from './meeting-intelligence-sections';
 import { cn } from '@/lib/utils';
 
 export interface TechReviewRendererProps {
@@ -201,6 +202,12 @@ export function TechReviewRenderer({ data, className }: TechReviewRendererProps)
           </CardContent>
         </Card>
       )}
+
+      <MeetingIntelligenceSections
+        ambiguityAlerts={data.ambiguity_alerts}
+        crossTeamDependencies={data.cross_team_dependencies}
+        stakeholderTranslations={data.stakeholder_translations}
+      />
     </div>
   );
 }

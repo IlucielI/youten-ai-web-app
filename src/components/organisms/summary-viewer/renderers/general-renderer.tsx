@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/atoms/car
 import { Badge } from '@/components/atoms/badge';
 import { FileText, CheckCircle2, Quote, Layers, Link as LinkIcon, ShieldAlert, ListTodo } from 'lucide-react';
 import { DiscussionTopicsSection } from './discussion-topics-section';
+import { MeetingIntelligenceSections } from './meeting-intelligence-sections';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/locales';
 
@@ -191,6 +192,12 @@ export function GeneralRenderer({ data, className }: GeneralRendererProps) {
           </CardContent>
         </Card>
       )}
+
+      <MeetingIntelligenceSections
+        ambiguityAlerts={data.ambiguity_alerts}
+        crossTeamDependencies={data.cross_team_dependencies}
+        stakeholderTranslations={data.stakeholder_translations}
+      />
     </div>
   );
 }
