@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/atoms/car
 import { Badge } from '@/components/atoms/badge';
 import { Microscope, FileSearch, CheckCircle2, AlertCircle, Compass } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { MeetingIntelligenceSections } from './meeting-intelligence-sections';
 
 export interface ResearchDeepdiveRendererProps {
   data: ResearchDeepdiveStructuredData;
@@ -118,6 +119,12 @@ export function ResearchDeepdiveRenderer({ data, className }: ResearchDeepdiveRe
           </CardContent>
         </Card>
       )}
+
+      <MeetingIntelligenceSections
+        ambiguityAlerts={data.ambiguity_alerts}
+        crossTeamDependencies={data.cross_team_dependencies}
+        stakeholderTranslations={data.stakeholder_translations}
+      />
     </div>
   );
 }

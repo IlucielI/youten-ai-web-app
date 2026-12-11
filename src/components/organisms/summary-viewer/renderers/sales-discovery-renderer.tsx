@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/atoms/car
 import { Badge } from '@/components/atoms/badge';
 import { Briefcase, Building, TrendingUp, AlertCircle, CheckCircle2, ShieldAlert, ArrowRight, DollarSign } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { MeetingIntelligenceSections } from './meeting-intelligence-sections';
 
 export interface SalesDiscoveryRendererProps {
   data: SalesDiscoveryStructuredData;
@@ -184,6 +185,12 @@ export function SalesDiscoveryRenderer({ data, className }: SalesDiscoveryRender
           </div>
         </div>
       )}
+
+      <MeetingIntelligenceSections
+        ambiguityAlerts={data.ambiguity_alerts}
+        crossTeamDependencies={data.cross_team_dependencies}
+        stakeholderTranslations={data.stakeholder_translations}
+      />
     </div>
   );
 }

@@ -24,6 +24,47 @@ export const DiscussionTopicItemSchema = z.object({
   key_points: nullableArray(z.string()),
 });
 
+export const AmbiguityAlertSchema = z.object({
+  quote_or_topic: z.string(),
+  ambiguity_type: z.string(),
+  impact_risk: z.string(),
+  suggested_clarification: z.string(),
+  severity: z.string(),
+});
+export type AmbiguityAlert = z.infer<typeof AmbiguityAlertSchema>;
+
+export const CrossTeamDependencySchema = z.object({
+  source_team: z.string(),
+  target_team: z.string(),
+  dependency_item: z.string(),
+  dependency_type: z.string(),
+  status: z.string(),
+  due_date_or_milestone: nullableString,
+});
+export type CrossTeamDependency = z.infer<typeof CrossTeamDependencySchema>;
+
+export const StakeholderTranslationItemSchema = z.object({
+  key_message: z.string(),
+  business_impact: z.string(),
+  risks_and_tradeoffs: z.string(),
+  recommended_next_step: z.string(),
+});
+export type StakeholderTranslationItem = z.infer<typeof StakeholderTranslationItemSchema>;
+
+export const StakeholderTranslationsSchema = z.object({
+  dev_to_pm: StakeholderTranslationItemSchema.nullable().optional(),
+  pm_to_executive: StakeholderTranslationItemSchema.nullable().optional(),
+  technical_to_business: StakeholderTranslationItemSchema.nullable().optional(),
+  custom_translation: StakeholderTranslationItemSchema.nullable().optional(),
+});
+export type StakeholderTranslations = z.infer<typeof StakeholderTranslationsSchema>;
+
+const meetingIntelligenceFields = {
+  ambiguity_alerts: nullableOptionalArray(AmbiguityAlertSchema),
+  cross_team_dependencies: nullableOptionalArray(CrossTeamDependencySchema),
+  stakeholder_translations: StakeholderTranslationsSchema.nullable().optional(),
+};
+
 /**
  * -----------------------------------------------------------------------------
  * 1. Polymorphic Template Structured Data Schemas
@@ -74,6 +115,7 @@ export const MomStructuredDataSchema = z.object({
   open_issues: nullableArray(z.string()),
   open_points: nullableOptionalArray(z.string()),
   next_meeting: nullableString,
+  ...meetingIntelligenceFields,
 });
 export type MomStructuredData = z.infer<typeof MomStructuredDataSchema>;
 
@@ -101,6 +143,7 @@ export const OneOnOneStructuredDataSchema = z.object({
       timeline: z.string(),
     })
   ),
+  ...meetingIntelligenceFields,
 });
 export type OneOnOneStructuredData = z.infer<typeof OneOnOneStructuredDataSchema>;
 
@@ -165,6 +208,7 @@ export const TechReviewStructuredDataSchema = z.object({
       priority: nullableString,
     })
   ),
+  ...meetingIntelligenceFields,
 });
 export type TechReviewStructuredData = z.infer<typeof TechReviewStructuredDataSchema>;
 
@@ -193,6 +237,7 @@ export const SalesDiscoveryStructuredDataSchema = z.object({
       target_date: z.string(),
     })
   ),
+  ...meetingIntelligenceFields,
 });
 export type SalesDiscoveryStructuredData = z.infer<typeof SalesDiscoveryStructuredDataSchema>;
 
@@ -220,6 +265,7 @@ export const DailyStandupStructuredDataSchema = z.object({
       participants: nullableArray(z.string()),
     })
   ),
+  ...meetingIntelligenceFields,
 });
 export type DailyStandupStructuredData = z.infer<typeof DailyStandupStructuredDataSchema>;
 
@@ -250,6 +296,7 @@ export const GeneralStructuredDataSchema = z.object({
     })
   ),
   referenced_resources: nullableOptionalArray(z.string()),
+  ...meetingIntelligenceFields,
 });
 export type GeneralStructuredData = z.infer<typeof GeneralStructuredDataSchema>;
 
@@ -354,6 +401,7 @@ export const ResearchDeepdiveStructuredDataSchema = z.object({
     })
   ),
   limitations_and_future_work: nullableArray(z.string()),
+  ...meetingIntelligenceFields,
 });
 export type ResearchDeepdiveStructuredData = z.infer<typeof ResearchDeepdiveStructuredDataSchema>;
 
