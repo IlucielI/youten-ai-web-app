@@ -125,10 +125,38 @@ describe('UploadDropzone Organism', () => {
         expect.objectContaining({
           title: 'interview',
           templateCategory: TemplateKey.GENERAL,
+          sourceLanguage: 'auto',
+          outputLanguage: 'auto',
+          targetAudience: undefined,
           onProgress: expect.any(Function),
         })
       );
       expect(handleComplete).toHaveBeenCalledWith('rec-123', 'guest-tok-abc');
+    });
+  });
+
+  it('allows configuring source language, output language, and target audience on upload', async () => {
+    const handleUploadFile = vi.fn().mockResolvedValue({ id: 'rec-456' });
+    render(<UploadDropzone onUploadFile={handleUploadFile} />);
+
+    const file = new File(['content'], 'sync.mp3', { type: 'audio/mp3' });
+    fireEvent.change(screen.getByTestId('file-input'), { target: { files: [file] } });
+
+    fireEvent.change(screen.getByTestId('upload-source-language-select'), { target: { value: 'id' } });
+    fireEvent.change(screen.getByTestId('upload-output-language-select'), { target: { value: 'en' } });
+    fireEvent.change(screen.getByTestId('upload-target-audience-select'), { target: { value: 'Dev → PM' } });
+
+    fireEvent.click(screen.getByTestId('start-upload-btn'));
+
+    await waitFor(() => {
+      expect(handleUploadFile).toHaveBeenCalledWith(
+        file,
+        expect.objectContaining({
+          sourceLanguage: 'id',
+          outputLanguage: 'en',
+          targetAudience: 'Dev → PM',
+        })
+      );
     });
   });
 

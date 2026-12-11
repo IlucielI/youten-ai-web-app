@@ -24,6 +24,9 @@ export interface UploadRecordingRequest {
   title?: string;
   template?: string;
   language?: string;
+  source_language?: string;
+  output_language?: string;
+  target_audience?: string;
   file_size_bytes?: number;
 }
 
@@ -45,6 +48,9 @@ export interface ImportURLRequest {
   title?: string;
   template?: string;
   language?: string;
+  source_language?: string;
+  output_language?: string;
+  target_audience?: string;
 }
 
 export interface WordResultDTO {

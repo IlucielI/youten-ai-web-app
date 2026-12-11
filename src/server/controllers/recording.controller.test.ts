@@ -101,7 +101,7 @@ describe('RecordingController', () => {
     expect(res.status).toBe(400);
   });
 
-  it('handles upload request and returns 201 with recording data', async () => {
+  it('handles upload request and forwards language and target_audience fields', async () => {
     const req = new Request('http://localhost/api/recordings/upload', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -109,6 +109,9 @@ describe('RecordingController', () => {
         filename: 'audio.mp3',
         object_key: 'uploads/audio.mp3',
         title: 'Weekly Standup',
+        source_language: 'auto',
+        output_language: 'en',
+        target_audience: 'Dev → PM',
       }),
     });
 
@@ -117,15 +120,25 @@ describe('RecordingController', () => {
 
     const json = await res.json();
     expect(json.data.id).toBe('11111111-1111-4111-8111-111111111111');
+    expect(mockService.uploadRecording).toHaveBeenCalledWith(
+      expect.objectContaining({
+        source_language: 'auto',
+        output_language: 'en',
+        target_audience: 'Dev → PM',
+      })
+    );
   });
 
-  it('handles import-url request and returns 201 with queued recording', async () => {
+  it('handles import-url request and forwards language and target_audience fields', async () => {
     const req = new Request('http://localhost/api/recordings/import-url', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         url: 'https://cdn.example.com/audio.mp3',
         title: 'Keynote Speech',
+        source_language: 'id',
+        output_language: 'en',
+        target_audience: 'PM → Executive',
       }),
     });
 
@@ -134,6 +147,13 @@ describe('RecordingController', () => {
 
     const json = await res.json();
     expect(json.data.id).toBe('22222222-2222-4222-8222-222222222222');
+    expect(mockService.importUrl).toHaveBeenCalledWith(
+      expect.objectContaining({
+        source_language: 'id',
+        output_language: 'en',
+        target_audience: 'PM → Executive',
+      })
+    );
   });
 
   it('rejects import-url with disallowed URL protocol', async () => {
@@ -385,6 +405,8 @@ describe('RecordingController', () => {
       body: JSON.stringify({
         template_category: 'MOM',
         custom_angle: 'Focus on deliverables',
+        output_language: 'en',
+        target_audience: 'Technical → Business',
       }),
     });
 
@@ -394,7 +416,11 @@ describe('RecordingController', () => {
     expect(json.data.version).toBe(2);
     expect(mockService.regenerateSummary).toHaveBeenCalledWith(
       'rec-123',
-      expect.objectContaining({ template_category: 'MOM' }),
+      expect.objectContaining({
+        template_category: 'MOM',
+        output_language: 'en',
+        target_audience: 'Technical → Business',
+      }),
       'token-abc'
     );
   });

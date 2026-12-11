@@ -32,3 +32,4 @@ export * from './workspace-switcher';
 export * from './folder-sidebar';
 export * from './move-folder-dialog';
 export * from './guest-warning-banner';
+export * from './language-audience-controls';

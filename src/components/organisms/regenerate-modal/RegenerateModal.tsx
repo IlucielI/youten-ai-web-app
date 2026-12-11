@@ -3,7 +3,7 @@ import {
   TemplateKey,
   DefaultTemplateKey,
 } from '@/server/constants/template.constant';
-import { DomainLimits } from '@/server/constants/recording.constant';
+import { DomainLimits, LanguageOption } from '@/server/constants/recording.constant';
 import {
   Dialog,
   DialogContent,
@@ -15,6 +15,7 @@ import {
 import { Button } from '@/components/atoms/button';
 import { Textarea } from '@/components/atoms/textarea';
 import { Label } from '@/components/atoms/label';
+import { LanguageAudienceControls } from '@/components/molecules/language-audience-controls';
 import {
   Sparkles,
   AlertTriangle,
@@ -28,17 +29,24 @@ import { useTranslation } from '@/locales';
 export type TemplateOption = DynamicTemplateOption;
 export const TEMPLATE_OPTIONS: DynamicTemplateOption[] = FALLBACK_TEMPLATES;
 
+export interface RegenerateModalSubmitValues {
+  template_category: TemplateKey;
+  custom_angle?: string;
+  output_language?: string;
+  target_audience?: string;
+}
+
 export interface RegenerateModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSubmit: (values: { template_category: TemplateKey; custom_angle?: string }) => Promise<void> | void;
+  onSubmit: (values: RegenerateModalSubmitValues) => Promise<void> | void;
   currentVersionsCount: number;
   defaultTemplate?: TemplateKey;
   isLoading?: boolean;
 }
 
 interface RegenerateFormProps {
-  onSubmit: (values: { template_category: TemplateKey; custom_angle?: string }) => Promise<void> | void;
+  onSubmit: (values: RegenerateModalSubmitValues) => Promise<void> | void;
   onCancel: () => void;
   currentVersionsCount: number;
   defaultTemplate: TemplateKey;
@@ -55,6 +63,8 @@ function RegenerateForm({
   const { t } = useTranslation();
   const [selectedTemplate, setSelectedTemplate] = useState<TemplateKey>(defaultTemplate);
   const [customAngle, setCustomAngle] = useState('');
+  const [outputLanguage, setOutputLanguage] = useState<string>(LanguageOption.AUTO);
+  const [targetAudience, setTargetAudience] = useState<string>('');
   const { templates } = useTemplates();
   const maxVersions = DomainLimits.MAX_SUMMARY_VERSIONS;
   const isCapReached = currentVersionsCount >= maxVersions;
@@ -67,6 +77,8 @@ function RegenerateForm({
     await onSubmit({
       template_category: selectedTemplate,
       custom_angle: customAngle.trim() ? customAngle.trim() : undefined,
+      output_language: outputLanguage,
+      target_audience: targetAudience.trim() ? targetAudience.trim() : undefined,
     });
   };
 
@@ -148,6 +160,17 @@ function RegenerateForm({
           })}
         </div>
       </div>
+
+      {/* Summary Language & Target Audience */}
+      <LanguageAudienceControls
+        showSourceLanguage={false}
+        outputLanguage={outputLanguage}
+        onOutputLanguageChange={setOutputLanguage}
+        targetAudience={targetAudience}
+        onTargetAudienceChange={setTargetAudience}
+        disabled={isCapReached || isLoading}
+        idPrefix="regenerate"
+      />
 
       {/* Custom Angle / Perspective */}
       <div className="space-y-1.5">

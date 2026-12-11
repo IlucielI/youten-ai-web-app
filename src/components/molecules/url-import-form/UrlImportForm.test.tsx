@@ -71,6 +71,12 @@ describe('UrlImportForm Molecule', () => {
     const langSelect = screen.getByTestId('url-language-select');
     fireEvent.change(langSelect, { target: { value: 'en' } });
 
+    const outputLangSelect = screen.getByTestId('url-output-language-select');
+    fireEvent.change(outputLangSelect, { target: { value: 'id' } });
+
+    const audienceSelect = screen.getByTestId('url-target-audience-select');
+    fireEvent.change(audienceSelect, { target: { value: 'Technical → Business' } });
+
     const submitBtn = screen.getByTestId('submit-url-btn');
     fireEvent.click(submitBtn);
 
@@ -80,6 +86,9 @@ describe('UrlImportForm Molecule', () => {
         title: 'Rapat Demo Produk',
         templateCategory: TemplateKey.TECH_REVIEW,
         language: 'en',
+        sourceLanguage: 'en',
+        outputLanguage: 'id',
+        targetAudience: 'Technical → Business',
       });
     });
   });

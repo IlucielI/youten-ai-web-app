@@ -173,6 +173,8 @@ export const idRecording = {
     capacityLabel: 'Kapasitas Versi Ringkasan:',
     capacityCount: '{current} dari {max} versi terpakai',
     selectTemplateLabel: 'Pilih Kerangka Templat Ringkasan:',
+    outputLanguageLabel: 'Bahasa Ringkasan:',
+    targetAudienceLabel: 'Target Audiens (Opsional):',
     customAngleLabel: 'Sudut Pandang / Instruksi Khusus (Opsional):',
     charactersCount: '{count} / 2000 karakter',
     customAnglePlaceholder: 'Contoh: Fokuskan ringkasan pada komitmen anggaran dan mitigasi risiko migrasi cloud...',

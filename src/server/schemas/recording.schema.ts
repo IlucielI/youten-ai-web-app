@@ -35,6 +35,9 @@ export const UploadRecordingRequestSchema = z.object({
   title: z.string().trim().max(255).optional(),
   template: z.string().trim().max(100).optional(),
   language: z.string().trim().max(50).optional(),
+  source_language: z.string().trim().max(50).optional(),
+  output_language: z.string().trim().max(50).optional(),
+  target_audience: z.string().trim().max(200).optional(),
   file_size_bytes: z.number().int().nonnegative().optional(),
 });
 export type UploadRecordingRequestInput = z.infer<typeof UploadRecordingRequestSchema>;
@@ -71,6 +74,9 @@ export const ImportUrlRequestSchema = z.object({
   title: z.string().trim().max(255).optional(),
   template: z.string().trim().max(100).optional(),
   language: z.string().trim().max(50).optional(),
+  source_language: z.string().trim().max(50).optional(),
+  output_language: z.string().trim().max(50).optional(),
+  target_audience: z.string().trim().max(200).optional(),
 });
 export type ImportUrlRequestInput = z.infer<typeof ImportUrlRequestSchema>;
 

@@ -441,7 +441,12 @@ export function useRecordingDetail(recordingId: string) {
 
   // Handle summary regeneration
   const handleRegenerate = useCallback(
-    async (payload: { templateCategory: TemplateKey; customAngle?: string }) => {
+    async (payload: {
+      templateCategory: TemplateKey;
+      customAngle?: string;
+      outputLanguage?: string;
+      targetAudience?: string;
+    }) => {
       if (!recordingId) return;
 
       try {
@@ -461,6 +466,8 @@ export function useRecordingDetail(recordingId: string) {
             body: JSON.stringify({
               template_category: payload.templateCategory,
               custom_angle: payload.customAngle,
+              ...(payload.outputLanguage ? { output_language: payload.outputLanguage } : {}),
+              ...(payload.targetAudience ? { target_audience: payload.targetAudience } : {}),
               ownership_token: ownershipToken,
             }),
           }
