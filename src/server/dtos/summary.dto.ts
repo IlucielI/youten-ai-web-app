@@ -29,5 +29,8 @@ export interface SummaryVersionResponse {
 export interface RegenerateSummaryRequest {
   template_category?: string;
   custom_angle?: string | null;
+  language?: string;
+  output_language?: string;
+  target_audience?: string;
   ownership_token?: string;
 }

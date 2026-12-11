@@ -181,3 +181,21 @@ export const VisualCueType = {
 } as const;
 
 export type VisualCueType = (typeof VisualCueType)[keyof typeof VisualCueType];
+
+export const LanguageOption = {
+  AUTO: 'auto',
+  ID: 'id',
+  EN: 'en',
+} as const;
+
+export type LanguageOption = (typeof LanguageOption)[keyof typeof LanguageOption];
+
+export const TargetAudiencePreset = {
+  AUTO: '',
+  DEV_TO_PM: 'Dev → PM',
+  PM_TO_EXECUTIVE: 'PM → Executive',
+  TECHNICAL_TO_BUSINESS: 'Technical → Business',
+  CUSTOM: 'custom',
+} as const;
+
+export type TargetAudiencePreset = (typeof TargetAudiencePreset)[keyof typeof TargetAudiencePreset];

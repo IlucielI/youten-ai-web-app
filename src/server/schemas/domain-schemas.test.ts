@@ -161,15 +161,33 @@ describe('Domain Schemas & Validation Rules', () => {
       expect(parsed.filename).toBe('meeting.mp4');
     });
 
-    it('should validate UploadRecordingRequest with defaults', () => {
+    it('should validate UploadRecordingRequest with defaults and language/audience controls', () => {
       const parsed = UploadRecordingRequestSchema.parse({
         filename: 'audio.mp3',
         object_key: 'recordings/123/audio.mp3',
         title: 'Weekly Standup',
         template: TemplateKey.MOM,
         language: 'id',
+        source_language: 'auto',
+        output_language: 'en',
+        target_audience: 'Dev → PM',
       });
       expect(parsed.template).toBe('MOM');
+      expect(parsed.source_language).toBe('auto');
+      expect(parsed.output_language).toBe('en');
+      expect(parsed.target_audience).toBe('Dev → PM');
+    });
+
+    it('should validate ImportUrlRequest with source_language, output_language, and target_audience', () => {
+      const parsed = ImportUrlRequestSchema.parse({
+        url: 'https://example.com/audio.mp3',
+        source_language: 'id',
+        output_language: 'en',
+        target_audience: 'PM → Executive',
+      });
+      expect(parsed.source_language).toBe('id');
+      expect(parsed.output_language).toBe('en');
+      expect(parsed.target_audience).toBe('PM → Executive');
     });
 
     it('should reject ImportUrlRequest with non-http/https URL', () => {
@@ -464,13 +482,17 @@ describe('Domain Schemas & Validation Rules', () => {
       expect(parsed.key_takeaways.length).toBe(1);
     });
 
-    it('should validate RegenerateSummaryRequest custom angle constraint', () => {
+    it('should validate RegenerateSummaryRequest custom angle, output_language, and target_audience', () => {
       const valid = {
         template_category: TemplateKey.TECH_REVIEW,
         custom_angle: 'Focus on database migration risk and latency degradation.',
+        output_language: 'en',
+        target_audience: 'Technical → Business',
       };
       const parsed = RegenerateSummaryRequestSchema.parse(valid);
       expect(parsed.template_category).toBe('TECH_REVIEW');
+      expect(parsed.output_language).toBe('en');
+      expect(parsed.target_audience).toBe('Technical → Business');
 
       // Check max length limit on custom angle
       const invalid = {

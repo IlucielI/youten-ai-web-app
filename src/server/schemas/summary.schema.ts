@@ -451,6 +451,9 @@ export const RegenerateSummaryRequestSchema = z.object({
     TemplateKey.RESEARCH_DEEPDIVE,
   ]).optional(),
   custom_angle: z.string().trim().max(2000, 'Custom angle cannot exceed 2000 characters').nullable().optional(),
+  language: z.string().trim().max(50).optional(),
+  output_language: z.string().trim().max(50).optional(),
+  target_audience: z.string().trim().max(200).optional(),
   ownership_token: z.string().optional(),
 });
 export type RegenerateSummaryRequestInput = z.infer<typeof RegenerateSummaryRequestSchema>;

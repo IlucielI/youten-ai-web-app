@@ -1,13 +1,14 @@
 'use client';
 
 import React, { useState, useRef, useMemo } from 'react';
-import { SupportedMediaExtensions } from '@/server/constants/recording.constant';
+import { SupportedMediaExtensions, LanguageOption } from '@/server/constants/recording.constant';
 import { TemplateKey, DefaultTemplateKey } from '@/server/constants/template.constant';
 import { Button } from '@/components/atoms/button';
 import { Input } from '@/components/atoms/input';
 import { Label } from '@/components/atoms/label';
 import { Progress } from '@/components/atoms/progress';
 import { SearchableSelect, SearchableSelectOption } from '@/components/molecules/searchable-select';
+import { LanguageAudienceControls } from '@/components/molecules/language-audience-controls';
 import {
   UploadCloud,
   FileAudio,
@@ -27,6 +28,9 @@ export interface UploadDropzoneProps {
     options: {
       title: string;
       templateCategory: TemplateKey;
+      sourceLanguage?: string;
+      outputLanguage?: string;
+      targetAudience?: string;
       onProgress?: (percent: number) => void;
     }
   ) => Promise<{ id: string; ownershipToken?: string }>;
@@ -60,6 +64,9 @@ export function UploadDropzone({
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [title, setTitle] = useState('');
   const [templateCategory, setTemplateCategory] = useState<TemplateKey>(DefaultTemplateKey);
+  const [sourceLanguage, setSourceLanguage] = useState<string>(LanguageOption.AUTO);
+  const [outputLanguage, setOutputLanguage] = useState<string>(LanguageOption.AUTO);
+  const [targetAudience, setTargetAudience] = useState<string>('');
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -170,6 +177,9 @@ export function UploadDropzone({
         const res = await onUploadFile(selectedFile, {
           title: title.trim() || selectedFile.name,
           templateCategory,
+          sourceLanguage,
+          outputLanguage,
+          targetAudience: targetAudience.trim() || undefined,
           onProgress: (percent: number) => {
             setUploadProgress(Math.min(100, Math.max(0, Math.round(percent))));
           },
@@ -324,6 +334,18 @@ export function UploadDropzone({
               searchPlaceholder="Cari template..."
             />
           </div>
+
+          {/* Language & Target Audience Controls */}
+          <LanguageAudienceControls
+            sourceLanguage={sourceLanguage}
+            onSourceLanguageChange={setSourceLanguage}
+            outputLanguage={outputLanguage}
+            onOutputLanguageChange={setOutputLanguage}
+            targetAudience={targetAudience}
+            onTargetAudienceChange={setTargetAudience}
+            disabled={isUploading}
+            idPrefix="upload"
+          />
 
           {/* Upload Progress Bar if uploading */}
           {isUploading && (

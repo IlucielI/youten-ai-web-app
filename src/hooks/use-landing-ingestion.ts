@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { TemplateKey, DefaultTemplateKey } from '@/server/constants/template.constant';
+import { LanguageOption } from '@/server/constants/recording.constant';
 import { useTokenStore } from '@/stores/token.store';
 import { useAuthStore } from '@/stores/auth.store';
 import { useMeetingBotStore } from '@/stores/meeting-bot.store';
@@ -37,6 +38,9 @@ export function useLandingIngestion() {
       options: {
         title: string;
         templateCategory: TemplateKey;
+        sourceLanguage?: string;
+        outputLanguage?: string;
+        targetAudience?: string;
         onProgress?: (percent: number) => void;
       }
     ): Promise<{ id: string; ownershipToken?: string }> => {
@@ -91,6 +95,9 @@ export function useLandingIngestion() {
               object_key,
               title: options.title || file.name.replace(/\.[^/.]+$/, ''),
               template: options.templateCategory || DefaultTemplateKey,
+              source_language: options.sourceLanguage || LanguageOption.AUTO,
+              output_language: options.outputLanguage || LanguageOption.AUTO,
+              ...(options.targetAudience ? { target_audience: options.targetAudience } : {}),
               file_size_bytes: file.size,
             }),
           }
@@ -162,6 +169,9 @@ export function useLandingIngestion() {
       title?: string;
       templateCategory: TemplateKey;
       language?: string;
+      sourceLanguage?: string;
+      outputLanguage?: string;
+      targetAudience?: string;
     }) => {
       setErrorMessage(null);
       setQuotaExhausted(false);
@@ -180,6 +190,9 @@ export function useLandingIngestion() {
               title: values.title,
               template: values.templateCategory,
               language: values.language,
+              source_language: values.sourceLanguage || values.language || LanguageOption.AUTO,
+              output_language: values.outputLanguage || LanguageOption.AUTO,
+              ...(values.targetAudience ? { target_audience: values.targetAudience } : {}),
             }),
           }
         );

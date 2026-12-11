@@ -40,6 +40,10 @@ describe('RegenerateModal Organism', () => {
     const textarea = screen.getByTestId('custom-angle-input');
     fireEvent.change(textarea, { target: { value: 'Sorot aksi P0' } });
 
+    // Select output language & target audience
+    fireEvent.change(screen.getByTestId('regenerate-output-language-select'), { target: { value: 'en' } });
+    fireEvent.change(screen.getByTestId('regenerate-target-audience-select'), { target: { value: 'PM → Executive' } });
+
     // Submit
     fireEvent.click(screen.getByTestId('submit-regenerate-btn'));
 
@@ -47,6 +51,8 @@ describe('RegenerateModal Organism', () => {
       expect(handleSubmit).toHaveBeenCalledWith({
         template_category: TemplateKey.MOM,
         custom_angle: 'Sorot aksi P0',
+        output_language: 'en',
+        target_audience: 'PM → Executive',
       });
     });
   });

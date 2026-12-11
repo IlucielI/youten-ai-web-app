@@ -365,6 +365,8 @@ export const RecordingDetailTemplate: React.FC<RecordingDetailTemplateProps> = (
           await handleRegenerate({
             templateCategory: values.template_category,
             customAngle: values.custom_angle,
+            outputLanguage: values.output_language,
+            targetAudience: values.target_audience,
           });
         }}
         defaultTemplate={recording.selected_template as TemplateKey}

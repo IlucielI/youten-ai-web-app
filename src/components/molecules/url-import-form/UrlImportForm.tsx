@@ -2,10 +2,12 @@
 
 import React, { useState, useMemo } from 'react';
 import { TemplateKey, DefaultTemplateKey } from '@/server/constants/template.constant';
+import { LanguageOption } from '@/server/constants/recording.constant';
 import { Button } from '@/components/atoms/button';
 import { Input } from '@/components/atoms/input';
 import { Label } from '@/components/atoms/label';
 import { SearchableSelect, SearchableSelectOption } from '@/components/molecules/searchable-select';
+import { LanguageAudienceControls } from '@/components/molecules/language-audience-controls';
 import {
   Link as LinkIcon,
   ShieldCheck,
@@ -23,6 +25,9 @@ export interface UrlImportFormProps {
     title?: string;
     templateCategory: TemplateKey;
     language?: string;
+    sourceLanguage?: string;
+    outputLanguage?: string;
+    targetAudience?: string;
   }) => Promise<void> | void;
   isLoading?: boolean;
   maxSizeMB?: number;
@@ -61,7 +66,9 @@ export function UrlImportForm({
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');
   const [templateCategory, setTemplateCategory] = useState<TemplateKey>(DefaultTemplateKey);
-  const [language, setLanguage] = useState('id');
+  const [language, setLanguage] = useState<string>(LanguageOption.AUTO);
+  const [outputLanguage, setOutputLanguage] = useState<string>(LanguageOption.AUTO);
+  const [targetAudience, setTargetAudience] = useState<string>('');
   const [validationError, setValidationError] = useState<string | null>(null);
   const { templates } = useTemplates();
 
@@ -106,6 +113,9 @@ export function UrlImportForm({
         title: title.trim() || undefined,
         templateCategory,
         language,
+        sourceLanguage: language,
+        outputLanguage,
+        targetAudience: targetAudience.trim() || undefined,
       });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : t('ingestion.url.importFailed');
@@ -197,6 +207,17 @@ export function UrlImportForm({
           />
         </div>
       </div>
+
+      {/* Output Language & Target Audience Controls */}
+      <LanguageAudienceControls
+        showSourceLanguage={false}
+        outputLanguage={outputLanguage}
+        onOutputLanguageChange={setOutputLanguage}
+        targetAudience={targetAudience}
+        onTargetAudienceChange={setTargetAudience}
+        disabled={isLoading}
+        idPrefix="url"
+      />
 
       {/* Anti-SSRF Defense Banner & Max Size Notice */}
       <div className="flex items-start gap-2 rounded-xl border border-sky-500/20 bg-sky-500/5 p-3 text-[11px] text-muted-foreground">

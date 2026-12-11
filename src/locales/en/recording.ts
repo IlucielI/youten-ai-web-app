@@ -175,6 +175,8 @@ export const enRecording: typeof idRecording = {
     capacityLabel: 'Summary Version Capacity:',
     capacityCount: '{current} of {max} versions used',
     selectTemplateLabel: 'Select Summary Template Framework:',
+    outputLanguageLabel: 'Summary Language:',
+    targetAudienceLabel: 'Target Audience (Optional):',
     customAngleLabel: 'Perspective / Custom Instructions (Optional):',
     charactersCount: '{count} / 2000 characters',
     customAnglePlaceholder: 'Example: Focus summary on budget commitments and cloud migration risk mitigation...',
