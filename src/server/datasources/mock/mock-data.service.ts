@@ -668,6 +668,9 @@ export class MockDataService {
         ms_teams: 'available',
         zoom: 'available',
       },
+      default_max_file_size_mb: 100,
+      guest_max_file_size_mb: 100,
+      max_link_import_size_mb: 2048,
     };
   }
 

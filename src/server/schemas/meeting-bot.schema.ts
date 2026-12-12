@@ -149,5 +149,8 @@ export const CapabilitiesResponseSchema = z.object({
     ms_teams: z.string(),
     zoom: z.string(),
   }),
+  default_max_file_size_mb: z.number().int().positive().optional(),
+  guest_max_file_size_mb: z.number().int().positive().optional(),
+  max_link_import_size_mb: z.number().int().positive().optional(),
 });
 export type CapabilitiesResponseDto = z.infer<typeof CapabilitiesResponseSchema>;

@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import LandingPage from './page';
 import { useTokenStore } from '@/stores/token.store';
 import { useMeetingBotStore } from '@/stores/meeting-bot.store';
+import { useAuthStore } from '@/stores/auth.store';
 import * as apiClient from '@/lib/api-client';
 
 const mockPush = vi.fn();
@@ -18,9 +19,26 @@ vi.mock('next/navigation', () => ({
 describe('LandingPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    useAuthStore.setState({ user: null, isLoading: false });
     useMeetingBotStore.setState({
       selectedProvider: 'google_meet',
-      capabilities: null,
+      capabilities: {
+        discord: 'available',
+        google_meet: 'available',
+        ms_teams: 'available',
+        zoom: 'available',
+      },
+      systemCapabilities: {
+        meeting_bot: {
+          discord: 'available',
+          google_meet: 'available',
+          ms_teams: 'available',
+          zoom: 'available',
+        },
+        default_max_file_size_mb: 100,
+        guest_max_file_size_mb: 100,
+        max_link_import_size_mb: 2048,
+      },
       activeSession: null,
       isLoadingCapabilities: false,
       isDispatching: false,
@@ -167,5 +185,61 @@ describe('LandingPage', () => {
     expect(screen.getByText('Youten — The Essence of Every Conversation')).toBeInTheDocument();
     expect(screen.getByText('Upload File')).toBeInTheDocument();
     expect(screen.getByText(/1 free upload per day/i)).toBeInTheDocument();
+  });
+
+  it('fetches capabilities once on mount when systemCapabilities is null and applies limits', async () => {
+    useMeetingBotStore.setState({ capabilities: null, systemCapabilities: null });
+    const apiFetchSpy = vi.spyOn(apiClient, 'apiFetch').mockResolvedValueOnce({
+      status: 'success',
+      code: 'OK',
+      message: 'OK',
+      data: {
+        meeting_bot: {
+          discord: 'available',
+          google_meet: 'available',
+          ms_teams: 'available',
+          zoom: 'available',
+        },
+        default_max_file_size_mb: 250,
+        guest_max_file_size_mb: 75,
+        max_link_import_size_mb: 4096,
+      },
+      timestamp: new Date().toISOString(),
+    });
+
+    render(<LandingPage />);
+
+    await waitFor(() => {
+      expect(apiFetchSpy).toHaveBeenCalledWith('/api/capabilities');
+      expect(screen.getByText(/75 MB/)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId('tab-url'));
+    expect(screen.getByText(/4096 MB/)).toBeInTheDocument();
+  });
+
+  it('uses user max_file_size_mb for upload dropzone and max_link_import_size_mb for URL import', () => {
+    useAuthStore.setState({
+      user: {
+        id: 'user-1',
+        email: 'user@example.com',
+        full_name: 'Test User',
+        status: 'active',
+        email_verified: true,
+        daily_quota: 50,
+        quota_used_today: 0,
+        quota_remaining: 50,
+        max_file_size_mb: 750,
+        created_at: '2026-01-01T00:00:00Z',
+      },
+      isLoading: false,
+    });
+
+    render(<LandingPage />);
+
+    expect(screen.getByText(/750 MB/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('tab-url'));
+    expect(screen.getByText(/2048 MB/)).toBeInTheDocument();
   });
 });

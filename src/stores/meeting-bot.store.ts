@@ -24,6 +24,7 @@ export interface MeetingBotSessionInfo {
 export interface MeetingBotState {
   selectedProvider: BotProvider;
   capabilities: MeetingBotCapabilities | null;
+  systemCapabilities: CapabilitiesResponse | null;
   isLoadingCapabilities: boolean;
   isDispatching: boolean;
   isStopping: boolean;
@@ -53,6 +54,7 @@ export type MeetingBotStore = MeetingBotState & MeetingBotActions;
 const initialMeetingBotState: MeetingBotState = {
   selectedProvider: BotProvider.GOOGLE_MEET,
   capabilities: null,
+  systemCapabilities: null,
   isLoadingCapabilities: false,
   isDispatching: false,
   isStopping: false,
@@ -73,7 +75,11 @@ export const useMeetingBotStore = create<MeetingBotStore>()(
         try {
           const res = await apiFetch<ApiResponse<CapabilitiesResponse>>('/api/capabilities');
           set(
-            { capabilities: res.data?.meeting_bot || null, isLoadingCapabilities: false },
+            {
+              capabilities: res.data?.meeting_bot || null,
+              systemCapabilities: res.data || null,
+              isLoadingCapabilities: false,
+            },
             false,
             'meetingBot/fetchCapabilities/success'
           );
