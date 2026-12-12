@@ -59,7 +59,7 @@ export function isValidMediaUrl(url: string): boolean {
 export function UrlImportForm({
   onSubmit,
   isLoading = false,
-  maxSizeMB = 500,
+  maxSizeMB = 2048,
   className,
 }: UrlImportFormProps) {
   const { t } = useTranslation();

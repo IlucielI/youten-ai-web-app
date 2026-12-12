@@ -135,7 +135,7 @@ describe('meeting-bot.schema', () => {
   });
 
   describe('CapabilitiesResponseSchema', () => {
-    it('validates capabilities object', () => {
+    it('validates capabilities object without optional size limits', () => {
       const parsed = CapabilitiesResponseSchema.safeParse({
         meeting_bot: {
           discord: 'available',
@@ -146,6 +146,41 @@ describe('meeting-bot.schema', () => {
       });
 
       expect(parsed.success).toBe(true);
+    });
+
+    it('validates capabilities object with optional media size limits', () => {
+      const parsed = CapabilitiesResponseSchema.safeParse({
+        meeting_bot: {
+          discord: 'available',
+          google_meet: 'available',
+          ms_teams: 'available',
+          zoom: 'available',
+        },
+        default_max_file_size_mb: 500,
+        guest_max_file_size_mb: 100,
+        max_link_import_size_mb: 2048,
+      });
+
+      expect(parsed.success).toBe(true);
+      if (parsed.success) {
+        expect(parsed.data.default_max_file_size_mb).toBe(500);
+        expect(parsed.data.guest_max_file_size_mb).toBe(100);
+        expect(parsed.data.max_link_import_size_mb).toBe(2048);
+      }
+    });
+
+    it('rejects non-positive media size limits', () => {
+      const parsed = CapabilitiesResponseSchema.safeParse({
+        meeting_bot: {
+          discord: 'available',
+          google_meet: 'available',
+          ms_teams: 'available',
+          zoom: 'available',
+        },
+        max_link_import_size_mb: 0,
+      });
+
+      expect(parsed.success).toBe(false);
     });
   });
 });

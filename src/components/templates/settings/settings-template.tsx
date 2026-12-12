@@ -25,9 +25,12 @@ import { Navbar } from '@/components/organisms/navbar';
 import { WorkspaceSettingsTab } from '@/components/organisms/workspace-settings-tab';
 import { Footer } from '@/components/organisms/footer';
 import { useSettingsProfile } from '@/hooks/use-settings-profile';
+import { useMeetingBotStore } from '@/stores/meeting-bot.store';
 import { cn } from '@/lib/utils';
 
 export const SettingsTemplate: React.FC = () => {
+  const defaultMaxFileSizeMB =
+    useMeetingBotStore((state) => state.systemCapabilities?.default_max_file_size_mb) ?? 100;
   const {
     user,
     authLoading,
@@ -270,7 +273,7 @@ export const SettingsTemplate: React.FC = () => {
                         <UploadCloud className="w-3.5 h-3.5" />
                         {t('settings.quota.maxFileSize')}
                       </span>
-                      <span className="font-semibold text-foreground">{user?.max_file_size_mb ?? 500} MB</span>
+                      <span className="font-semibold text-foreground">{user?.max_file_size_mb ?? defaultMaxFileSizeMB} MB</span>
                     </div>
                     <div className="flex items-center justify-between text-muted-foreground">
                       <span className="flex items-center gap-1">

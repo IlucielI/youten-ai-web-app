@@ -64,4 +64,7 @@ export interface MeetingBotCapabilities {
  */
 export interface CapabilitiesResponse {
   meeting_bot: MeetingBotCapabilities;
+  default_max_file_size_mb?: number;
+  guest_max_file_size_mb?: number;
+  max_link_import_size_mb?: number;
 }

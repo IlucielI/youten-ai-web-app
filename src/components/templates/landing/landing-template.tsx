@@ -33,6 +33,8 @@ export const LandingTemplate: React.FC = () => {
     errorMessage,
     currentUser,
     activeBotSession,
+    maxUploadSizeMB,
+    maxLinkImportSizeMB,
     handleUploadFile,
     handleUploadComplete,
     handleUrlImport,
@@ -198,7 +200,7 @@ export const LandingTemplate: React.FC = () => {
             {/* Tab 1: Upload File */}
             <TabsContent value="upload" className="outline-none">
               <UploadDropzone
-                maxSizeMB={currentUser?.max_file_size_mb ?? 500}
+                maxSizeMB={maxUploadSizeMB}
                 className="max-w-3xl"
                 onUploadFile={handleUploadFile}
                 onUploadComplete={handleUploadComplete}
@@ -208,7 +210,7 @@ export const LandingTemplate: React.FC = () => {
             {/* Tab 2: URL Import */}
             <TabsContent value="url" className="outline-none">
               <UrlImportForm
-                maxSizeMB={currentUser?.max_file_size_mb ?? 500}
+                maxSizeMB={maxLinkImportSizeMB}
                 className="max-w-3xl"
                 onSubmit={handleUrlImport}
                 isLoading={isUrlImporting}

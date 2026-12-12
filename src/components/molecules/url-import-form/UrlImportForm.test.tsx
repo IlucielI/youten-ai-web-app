@@ -107,6 +107,11 @@ describe('UrlImportForm Molecule', () => {
     });
   });
 
+  it('renders default 2048 MB max size hint when maxSizeMB is not provided', () => {
+    render(<UrlImportForm onSubmit={vi.fn()} />);
+    expect(screen.getByText(/2048 MB/)).toBeInTheDocument();
+  });
+
   it('renders custom max size hint when maxSizeMB is provided', () => {
     render(<UrlImportForm onSubmit={vi.fn()} maxSizeMB={1000} />);
     expect(screen.getByText(/1000 MB/)).toBeInTheDocument();

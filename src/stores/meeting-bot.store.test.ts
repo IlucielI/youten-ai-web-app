@@ -24,12 +24,18 @@ describe('useMeetingBotStore', () => {
           ms_teams: 'available',
           zoom: 'available',
         },
+        default_max_file_size_mb: 500,
+        guest_max_file_size_mb: 100,
+        max_link_import_size_mb: 2048,
       },
     });
 
     await useMeetingBotStore.getState().fetchCapabilities();
 
     expect(useMeetingBotStore.getState().capabilities?.discord).toBe('available');
+    expect(useMeetingBotStore.getState().systemCapabilities?.default_max_file_size_mb).toBe(500);
+    expect(useMeetingBotStore.getState().systemCapabilities?.guest_max_file_size_mb).toBe(100);
+    expect(useMeetingBotStore.getState().systemCapabilities?.max_link_import_size_mb).toBe(2048);
     expect(useMeetingBotStore.getState().isLoadingCapabilities).toBe(false);
   });
 

@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { TemplateKey, DefaultTemplateKey } from '@/server/constants/template.constant';
 import { LanguageOption } from '@/server/constants/recording.constant';
@@ -28,6 +28,25 @@ export function useLandingIngestion() {
   const addGuestToken = useTokenStore((state) => state.addGuestToken);
   const ensureAnonSession = useTokenStore((state) => state.ensureAnonSession);
   const activeBotSession = useMeetingBotStore((state) => state.activeSession);
+  const systemCapabilities = useMeetingBotStore((state) => state.systemCapabilities);
+  const isLoadingCapabilities = useMeetingBotStore((state) => state.isLoadingCapabilities);
+  const fetchCapabilities = useMeetingBotStore((state) => state.fetchCapabilities);
+  const hasFetchedCapabilitiesRef = useRef(false);
+
+  useEffect(() => {
+    if (systemCapabilities || isLoadingCapabilities || hasFetchedCapabilitiesRef.current) {
+      return;
+    }
+    hasFetchedCapabilitiesRef.current = true;
+    fetchCapabilities();
+  }, [systemCapabilities, isLoadingCapabilities, fetchCapabilities]);
+
+  const defaultMaxFileSizeMB = systemCapabilities?.default_max_file_size_mb ?? 100;
+  const guestMaxFileSizeMB = systemCapabilities?.guest_max_file_size_mb ?? 100;
+  const maxUploadSizeMB = currentUser
+    ? (currentUser.max_file_size_mb ?? defaultMaxFileSizeMB)
+    : guestMaxFileSizeMB;
+  const maxLinkImportSizeMB = systemCapabilities?.max_link_import_size_mb ?? 2048;
 
   /**
    * Complete 3-step file upload flow (Presign -> Direct PUT -> Confirm Upload).
@@ -277,6 +296,8 @@ export function useLandingIngestion() {
     errorMessage,
     currentUser,
     activeBotSession,
+    maxUploadSizeMB,
+    maxLinkImportSizeMB,
     handleUploadFile,
     handleUploadComplete,
     handleUrlImport,
