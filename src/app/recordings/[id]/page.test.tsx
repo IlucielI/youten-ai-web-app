@@ -312,4 +312,54 @@ describe('RecordingDetailPage', () => {
       expect(screen.getByText(/Halo dari asisten AI/i)).toBeInTheDocument();
     });
   });
+
+  it('edits summary details in-place and persists via PATCH /api/recordings/:id/summaries/:versionId', async () => {
+    const apiFetchSpy = vi.spyOn(apiClient, 'apiFetch').mockImplementation(async (url, opts) => {
+      if (url === '/api/recordings/rec-detail-123') {
+        return { status: 'success', code: 'SUCCESS', message: 'ok', data: mockRecordingData };
+      }
+      if (url === '/api/recordings/rec-detail-123/summaries') {
+        return { status: 'success', code: 'SUCCESS', message: 'ok', data: [mockRecordingData.active_summary] };
+      }
+      if (url === '/api/recordings/rec-detail-123/summaries/sum-ver-1' && opts?.method === 'PATCH') {
+        return {
+          status: 'success',
+          code: 'SUCCESS',
+          message: 'updated',
+          data: {
+            ...mockRecordingData.active_summary,
+            structured_data: {
+              executive_summary: 'Fokus Q4 diperbarui untuk skalabilitas dan reliabilitas.',
+              key_takeaways: ['Migrasi SSE progress telah rampung', 'Optimasi Redis caching diterapkan'],
+            },
+          },
+        };
+      }
+      return { status: 'success', code: 'SUCCESS', message: 'ok', data: null };
+    });
+
+    render(<RecordingDetailPage />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('edit-summary-btn')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId('edit-summary-btn'));
+    expect(screen.getByTestId('summary-editor')).toBeInTheDocument();
+
+    const execSummaryInput = screen.getByTestId('field-input-executive_summary');
+    fireEvent.change(execSummaryInput, {
+      target: { value: 'Fokus Q4 diperbarui untuk skalabilitas dan reliabilitas.' },
+    });
+
+    fireEvent.click(screen.getByTestId('summary-editor-save-btn'));
+
+    await waitFor(() => {
+      expect(apiFetchSpy).toHaveBeenCalledWith(
+        '/api/recordings/rec-detail-123/summaries/sum-ver-1',
+        expect.objectContaining({ method: 'PATCH' })
+      );
+      expect(screen.queryByTestId('summary-editor')).not.toBeInTheDocument();
+    });
+  });
 });

@@ -14,7 +14,10 @@ import {
   BulkClaimRequestSchema,
   RecordingFilterQuerySchema,
 } from '../schemas/recording.schema';
-import { RegenerateSummaryRequestSchema } from '../schemas/summary.schema';
+import {
+  RegenerateSummaryRequestSchema,
+  UpdateSummaryVersionRequestSchema,
+} from '../schemas/summary.schema';
 import { ILogger } from '../logger/logger.interface';
 
 export class RecordingController extends BaseController {
@@ -163,6 +166,22 @@ export class RecordingController extends BaseController {
       const url = new URL(req.url);
       const token = url.searchParams.get('token') || req.headers.get('x-ownership-token') || undefined;
       return this.recordingService.activateSummaryVersion(id, versionId, token);
+    });
+  }
+
+  async updateSummary(req: Request, id: string, versionId: string): Promise<NextResponse> {
+    return this.handle(req, async () => {
+      const body = await this.getBody(req, UpdateSummaryVersionRequestSchema);
+      const ownershipToken = req.headers.get('x-ownership-token') || body.ownership_token || undefined;
+      return this.recordingService.updateSummaryVersion(
+        id,
+        versionId,
+        {
+          ...body,
+          ownership_token: ownershipToken,
+        },
+        ownershipToken
+      );
     });
   }
 

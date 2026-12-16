@@ -64,6 +64,7 @@ describe('RecordingController', () => {
     regenerateSummary: vi.fn(),
     listSummaryVersions: vi.fn(),
     activateSummaryVersion: vi.fn(),
+    updateSummaryVersion: vi.fn(),
     updateTranscriptSegment: vi.fn(),
     getKeyframes: vi.fn(),
     getSharedKeyframes: vi.fn(),
@@ -527,6 +528,51 @@ describe('RecordingController', () => {
     const json = await res.json();
     expect(json.data.is_active).toBe(true);
     expect(mockService.activateSummaryVersion).toHaveBeenCalledWith('rec-123', 'summary-1', 'token-xyz');
+  });
+
+  it('handles updateSummary request and returns updated summary', async () => {
+    mockService.updateSummaryVersion = vi.fn().mockResolvedValue({
+      status: ResponseStatus.SUCCESS,
+      code: ResponseCode.SUCCESS,
+      message: 'Summary version updated',
+      data: {
+        id: 'summary-1',
+        version: 1,
+        template_category: 'MOM_SIMPLE',
+        structured_data: { meeting_title: 'Edited Title' },
+        markdown_content: '# Edited Title',
+        is_active: true,
+        created_at: new Date().toISOString(),
+      },
+      timestamp: new Date().toISOString(),
+    });
+
+    const req = new Request('http://localhost/api/recordings/rec-123/summaries/summary-1', {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-ownership-token': 'token-xyz',
+      },
+      body: JSON.stringify({
+        structured_data: { meeting_title: 'Edited Title' },
+        markdown_content: '# Edited Title',
+      }),
+    });
+
+    const res = await controller.updateSummary(req, 'rec-123', 'summary-1');
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.data.structured_data.meeting_title).toBe('Edited Title');
+    expect(mockService.updateSummaryVersion).toHaveBeenCalledWith(
+      'rec-123',
+      'summary-1',
+      {
+        structured_data: { meeting_title: 'Edited Title' },
+        markdown_content: '# Edited Title',
+        ownership_token: 'token-xyz',
+      },
+      'token-xyz'
+    );
   });
 
   describe('proxyUpload', () => {

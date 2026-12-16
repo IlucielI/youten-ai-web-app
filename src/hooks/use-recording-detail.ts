@@ -56,6 +56,7 @@ export function useRecordingDetail(recordingId: string) {
   const [isActivatingVersion, setIsActivatingVersion] = useState<boolean>(false);
   const [isRegenerateOpen, setIsRegenerateOpen] = useState<boolean>(false);
   const [isRegenerating, setIsRegenerating] = useState<boolean>(false);
+  const [isUpdatingSummary, setIsUpdatingSummary] = useState<boolean>(false);
   const [activeSummaryData, setActiveSummaryData] = useState<SummaryData | null>(null);
 
   // Share Dialog State
@@ -439,6 +440,95 @@ export function useRecordingDetail(recordingId: string) {
     [recordingId]
   );
 
+  // Handle updating summary version details in-place
+  const updateSummaryVersion = useCallback(
+    async (
+      versionId: string,
+      payload: { structured_data: Record<string, unknown>; markdown_content?: string }
+    ) => {
+      if (!recordingId || !versionId) return null;
+
+      try {
+        setIsUpdatingSummary(true);
+        const ownershipToken =
+          useTokenStore.getState().getGuestToken(recordingId) || getStoredGuestToken(recordingId);
+        const headers: Record<string, string> = {};
+        if (ownershipToken) {
+          headers['x-ownership-token'] = ownershipToken;
+        }
+
+        const res = await apiFetch<ApiResponse<SummaryVersionResponse>>(
+          `/api/recordings/${recordingId}/summaries/${versionId}`,
+          {
+            method: 'PATCH',
+            headers,
+            body: JSON.stringify({
+              structured_data: payload.structured_data,
+              ...(payload.markdown_content !== undefined
+                ? { markdown_content: payload.markdown_content }
+                : {}),
+              ...(ownershipToken ? { ownership_token: ownershipToken } : {}),
+            }),
+          }
+        );
+
+        const updated = res.data;
+        if (updated) {
+          setAllSummaries((prev) =>
+            prev.map((s) =>
+              s.id === versionId
+                ? {
+                    ...s,
+                    structured_data: updated.structured_data,
+                    markdown_content: updated.markdown_content,
+                  }
+                : s
+            )
+          );
+          setActiveSummaryData((prev) =>
+            prev && prev.id === versionId
+              ? {
+                  ...prev,
+                  structured_data: updated.structured_data,
+                  markdown_content: updated.markdown_content,
+                }
+              : prev
+          );
+          setRecording((prev) => {
+            if (!prev || prev.active_summary?.id !== versionId) return prev;
+            return {
+              ...prev,
+              active_summary: {
+                ...prev.active_summary,
+                structured_data: updated.structured_data,
+                markdown_content: updated.markdown_content,
+              },
+            };
+          });
+          toast.success(
+            localeRef.current === 'en'
+              ? 'Summary updated successfully'
+              : 'Ringkasan berhasil diperbarui'
+          );
+          return updated;
+        }
+        return null;
+      } catch (err: unknown) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : localeRef.current === 'en'
+            ? 'Failed to update summary'
+            : 'Gagal memperbarui ringkasan';
+        toast.error(msg);
+        throw err;
+      } finally {
+        setIsUpdatingSummary(false);
+      }
+    },
+    [recordingId]
+  );
+
   // Handle summary regeneration
   const handleRegenerate = useCallback(
     async (payload: {
@@ -709,9 +799,11 @@ export function useRecordingDetail(recordingId: string) {
     isRegenerateOpen,
     setIsRegenerateOpen,
     isRegenerating,
+    isUpdatingSummary,
     handleSelectVersion,
     handleActivateVersion,
     handleRegenerate,
+    updateSummaryVersion,
     isShareOpen,
     setIsShareOpen,
     isShared,

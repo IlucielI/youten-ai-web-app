@@ -212,6 +212,7 @@ describe('RecordingService', () => {
         timestamp: new Date().toISOString(),
       }),
       activateSummaryVersion: vi.fn(),
+      updateSummaryVersion: vi.fn(),
     };
 
     const svc = new RecordingService(mockRepo, mockSummaryRepo);
@@ -231,12 +232,44 @@ describe('RecordingService', () => {
         data: { id: 'ver-1', version: 1, is_active: true },
         timestamp: new Date().toISOString(),
       }),
+      updateSummaryVersion: vi.fn(),
     };
 
     const svc = new RecordingService(mockRepo, mockSummaryRepo);
     const res = await svc.activateSummaryVersion('rec-123', 'ver-1', 'tok-abc');
     expect(mockSummaryRepo.activateSummaryVersion).toHaveBeenCalledWith('rec-123', 'ver-1', 'tok-abc');
     expect(res.data?.is_active).toBe(true);
+  });
+
+  it('delegates updateSummaryVersion to summary repository', async () => {
+    const mockSummaryRepo = {
+      regenerateSummary: vi.fn(),
+      listSummaryVersions: vi.fn(),
+      activateSummaryVersion: vi.fn(),
+      updateSummaryVersion: vi.fn().mockResolvedValue({
+        status: ResponseStatus.SUCCESS,
+        code: ResponseCode.SUCCESS,
+        message: 'Updated',
+        data: {
+          id: 'ver-1',
+          version: 1,
+          structured_data: { meeting_title: 'New Title' },
+          is_active: true,
+        },
+        timestamp: new Date().toISOString(),
+      }),
+    };
+
+    const svc = new RecordingService(mockRepo, mockSummaryRepo);
+    const payload = { structured_data: { meeting_title: 'New Title' } };
+    const res = await svc.updateSummaryVersion('rec-123', 'ver-1', payload, 'tok-abc');
+    expect(mockSummaryRepo.updateSummaryVersion).toHaveBeenCalledWith(
+      'rec-123',
+      'ver-1',
+      payload,
+      'tok-abc'
+    );
+    expect(res.data?.structured_data.meeting_title).toBe('New Title');
   });
 
   it('delegates getKeyframes to repository', async () => {

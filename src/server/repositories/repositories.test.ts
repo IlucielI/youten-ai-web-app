@@ -288,6 +288,22 @@ describe('BFF Domain Repositories (Mock & Transport Layer)', () => {
       expect(activateV1.data?.version).toBe(1);
       expect(activateV1.data?.is_active).toBe(true);
     });
+
+    it('should update summary version structured_data and active_summary', async () => {
+      const list = await recordingRepo.listRecordings();
+      const recordingId = list.data[0].id;
+
+      const versions = await summaryRepo.listSummaryVersions(recordingId);
+      const target = versions.data?.[0];
+      expect(target).toBeDefined();
+
+      const updated = await summaryRepo.updateSummaryVersion(recordingId, target!.id, {
+        structured_data: { meeting_title: 'Updated Mock Summary' },
+        markdown_content: '# Updated Mock Summary',
+      });
+      expect(updated.data?.structured_data.meeting_title).toBe('Updated Mock Summary');
+      expect(updated.data?.markdown_content).toBe('# Updated Mock Summary');
+    });
   });
 
   describe('CommentRepository', () => {

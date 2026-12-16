@@ -8,6 +8,7 @@ import { Footer } from '@/components/organisms/footer';
 import { Tabs, TabsContent } from '@/components/atoms/tabs';
 import { Button } from '@/components/atoms/button';
 import { SummaryViewer } from '@/components/organisms/summary-viewer';
+import { SummaryEditor } from '@/components/organisms/summary-editor';
 import { SummaryVersionTabs } from '@/components/molecules/summary-version-tabs';
 import { RegenerateModal } from '@/components/organisms/regenerate-modal';
 import { SpeakerRenameDialog } from '@/components/molecules/speaker-rename-dialog';
@@ -58,9 +59,11 @@ export const RecordingDetailTemplate: React.FC<RecordingDetailTemplateProps> = (
     isRegenerateOpen,
     setIsRegenerateOpen,
     isRegenerating,
+    isUpdatingSummary,
     handleSelectVersion,
     handleActivateVersion,
     handleRegenerate,
+    updateSummaryVersion,
     isShareOpen,
     setIsShareOpen,
     isShared,
@@ -93,6 +96,11 @@ export const RecordingDetailTemplate: React.FC<RecordingDetailTemplateProps> = (
   const currentTime = usePlayerStore((state) => state.currentTime);
   const seek = usePlayerStore((state) => state.seek);
   const addUserMessage = useChatStore((state) => state.addUserMessage);
+  const [isEditingSummary, setIsEditingSummary] = React.useState(false);
+
+  React.useEffect(() => {
+    setIsEditingSummary(false);
+  }, [selectedVersionId]);
 
   if (isLoading) {
     return (
@@ -213,12 +221,30 @@ export const RecordingDetailTemplate: React.FC<RecordingDetailTemplateProps> = (
                     onActivateVersion={handleActivateVersion}
                     isActivating={isActivatingVersion}
                     onOpenRegenerate={() => setIsRegenerateOpen(true)}
+                    onEditSummary={
+                      activeSummaryData?.id ? () => setIsEditingSummary(true) : undefined
+                    }
+                    isEditingSummary={isEditingSummary}
                   />
                 )}
 
-                {/* Polymorphic Summary Viewer */}
+                {/* Polymorphic Summary Viewer / In-Place Editor */}
                 <div data-testid="summary-viewer-wrapper">
-                  <SummaryViewer summary={activeSummaryData} />
+                  {isEditingSummary && activeSummaryData ? (
+                    <SummaryEditor
+                      key={activeSummaryData.id || 'active-summary'}
+                      summary={activeSummaryData}
+                      isSaving={isUpdatingSummary}
+                      onCancel={() => setIsEditingSummary(false)}
+                      onSave={async (payload) => {
+                        if (!activeSummaryData.id) return;
+                        await updateSummaryVersion(activeSummaryData.id, payload);
+                        setIsEditingSummary(false);
+                      }}
+                    />
+                  ) : (
+                    <SummaryViewer summary={activeSummaryData} />
+                  )}
                 </div>
               </TabsContent>
 
