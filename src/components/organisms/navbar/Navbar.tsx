@@ -207,6 +207,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                   {t('navbar.userMenu.dashboard')}
                 </Link>
                 <Link
+                  href="/dashboard/usage"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="w-full text-center py-2 px-4 rounded-xl border border-border text-foreground hover:bg-muted text-xs font-bold"
+                >
+                  {t('navbar.userMenu.aiUsage')}
+                </Link>
+                <Link
                   href="/settings"
                   onClick={() => setMobileMenuOpen(false)}
                   className="w-full text-center py-2 px-4 rounded-xl border border-border text-foreground hover:bg-muted text-xs font-bold"

@@ -45,6 +45,9 @@ import {
   FeedbackResponse,
   FeedbackPresignRequest,
   FeedbackPresignResponse,
+  UserAIUsageStatsQuery,
+  UserAIUsageStatsResponse,
+  AIUsageLogItemDTO,
 } from '../../dtos';
 import {
   RecordingStatus,
@@ -812,6 +815,191 @@ export class MockDataService {
           is_active: true,
         },
       ],
+    };
+  }
+
+  getUserAIUsageStats(query?: UserAIUsageStatsQuery): UserAIUsageStatsResponse {
+    const page = Math.max(1, Number(query?.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(query?.limit) || 10));
+    const serviceFilter = query?.service_type?.trim().toUpperCase();
+
+    const allItems: AIUsageLogItemDTO[] = [
+      {
+        id: 'usage-log-1',
+        recording_id: mockRecordingDetail.id,
+        recording_title: mockRecordingDetail.title || 'Q3 Product Roadmap Sync',
+        service_type: 'SUMMARIZATION',
+        provider: 'openai',
+        model_name: 'gpt-4o-mini',
+        prompt_tokens: 4250,
+        completion_tokens: 1180,
+        total_tokens: 5430,
+        audio_seconds: 0,
+        latency_ms: 1420,
+        created_at: new Date(Date.now() - 1 * 3600 * 1000).toISOString(),
+      },
+      {
+        id: 'usage-log-2',
+        recording_id: mockRecordingDetail.id,
+        recording_title: mockRecordingDetail.title || 'Q3 Product Roadmap Sync',
+        service_type: 'STT',
+        provider: 'openai',
+        model_name: 'whisper-1',
+        prompt_tokens: 0,
+        completion_tokens: 0,
+        total_tokens: 0,
+        audio_seconds: 1845,
+        latency_ms: 4850,
+        created_at: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
+      },
+      {
+        id: 'usage-log-3',
+        recording_id: 'rec-2',
+        recording_title: 'Weekly Engineering Standup',
+        service_type: 'CHAT',
+        provider: 'openai',
+        model_name: 'gpt-4o',
+        prompt_tokens: 3120,
+        completion_tokens: 640,
+        total_tokens: 3760,
+        audio_seconds: 0,
+        latency_ms: 980,
+        created_at: new Date(Date.now() - 18 * 3600 * 1000).toISOString(),
+      },
+      {
+        id: 'usage-log-4',
+        recording_id: 'rec-2',
+        recording_title: 'Weekly Engineering Standup',
+        service_type: 'SUMMARIZATION',
+        provider: 'openai',
+        model_name: 'gpt-4o-mini',
+        prompt_tokens: 2890,
+        completion_tokens: 890,
+        total_tokens: 3780,
+        audio_seconds: 0,
+        latency_ms: 1210,
+        created_at: new Date(Date.now() - 26 * 3600 * 1000).toISOString(),
+      },
+      {
+        id: 'usage-log-5',
+        recording_id: 'rec-3',
+        recording_title: 'Customer Discovery Interview #14',
+        service_type: 'STT',
+        provider: 'deepgram',
+        model_name: 'nova-2',
+        prompt_tokens: 0,
+        completion_tokens: 0,
+        total_tokens: 0,
+        audio_seconds: 2640,
+        latency_ms: 5300,
+        created_at: new Date(Date.now() - 48 * 3600 * 1000).toISOString(),
+      },
+      {
+        id: 'usage-log-6',
+        recording_id: 'rec-3',
+        recording_title: 'Customer Discovery Interview #14',
+        service_type: 'EMBEDDING',
+        provider: 'openai',
+        model_name: 'text-embedding-3-small',
+        prompt_tokens: 1540,
+        completion_tokens: 0,
+        total_tokens: 1540,
+        audio_seconds: 0,
+        latency_ms: 210,
+        created_at: new Date(Date.now() - 49 * 3600 * 1000).toISOString(),
+      },
+    ];
+
+    const filteredItems = serviceFilter
+      ? allItems.filter((item) => item.service_type.toUpperCase() === serviceFilter)
+      : allItems;
+
+    const totalItems = filteredItems.length;
+    const totalPages = Math.max(1, Math.ceil(totalItems / limit));
+    const offset = (page - 1) * limit;
+    const pagedItems = filteredItems.slice(offset, offset + limit);
+
+    const summary = filteredItems.reduce(
+      (acc, item) => ({
+        total_prompt_tokens: acc.total_prompt_tokens + item.prompt_tokens,
+        total_completion_tokens: acc.total_completion_tokens + item.completion_tokens,
+        total_tokens: acc.total_tokens + item.total_tokens,
+        total_audio_seconds: acc.total_audio_seconds + item.audio_seconds,
+        total_requests: acc.total_requests + 1,
+      }),
+      {
+        total_prompt_tokens: 0,
+        total_completion_tokens: 0,
+        total_tokens: 0,
+        total_audio_seconds: 0,
+        total_requests: 0,
+      }
+    );
+
+    const breakdownMap = new Map<string, UserAIUsageStatsResponse['breakdown'][number]>();
+    for (const item of filteredItems) {
+      const key = `${item.service_type}::${item.model_name}`;
+      const existing = breakdownMap.get(key) ?? {
+        service_type: item.service_type,
+        model_name: item.model_name,
+        prompt_tokens: 0,
+        completion_tokens: 0,
+        total_tokens: 0,
+        audio_seconds: 0,
+        requests: 0,
+      };
+      existing.prompt_tokens += item.prompt_tokens;
+      existing.completion_tokens += item.completion_tokens;
+      existing.total_tokens += item.total_tokens;
+      existing.audio_seconds += item.audio_seconds;
+      existing.requests += 1;
+      breakdownMap.set(key, existing);
+    }
+
+    const dailyMap = new Map<string, UserAIUsageStatsResponse['daily_trend'][number]>();
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(Date.now() - i * 24 * 3600 * 1000);
+      const dateStr = d.toISOString().slice(0, 10);
+      dailyMap.set(dateStr, {
+        date: dateStr,
+        prompt_tokens: 0,
+        completion_tokens: 0,
+        total_tokens: 0,
+        audio_seconds: 0,
+        requests: 0,
+      });
+    }
+    for (const item of filteredItems) {
+      const dateStr = item.created_at.slice(0, 10);
+      const entry = dailyMap.get(dateStr) ?? {
+        date: dateStr,
+        prompt_tokens: 0,
+        completion_tokens: 0,
+        total_tokens: 0,
+        audio_seconds: 0,
+        requests: 0,
+      };
+      entry.prompt_tokens += item.prompt_tokens;
+      entry.completion_tokens += item.completion_tokens;
+      entry.total_tokens += item.total_tokens;
+      entry.audio_seconds += item.audio_seconds;
+      entry.requests += 1;
+      dailyMap.set(dateStr, entry);
+    }
+
+    const daily_trend = Array.from(dailyMap.values()).sort((a, b) => a.date.localeCompare(b.date));
+
+    return {
+      summary,
+      daily_trend,
+      breakdown: Array.from(breakdownMap.values()),
+      items: pagedItems,
+      pagination: {
+        page,
+        limit,
+        total_items: totalItems,
+        total_pages: totalPages,
+      },
     };
   }
 }

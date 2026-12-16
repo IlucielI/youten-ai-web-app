@@ -13,6 +13,7 @@ import { idSettings } from './settings';
 import { idSpeakers } from './speakers';
 import { idShare } from './share';
 import { idFeedback } from './feedback';
+import { idUsage } from './usage';
 
 export const idDictionary = {
   common: idCommon,
@@ -30,6 +31,7 @@ export const idDictionary = {
   speakers: idSpeakers,
   share: idShare,
   feedback: idFeedback,
+  usage: idUsage,
 };
 
 export type AppDictionary = typeof idDictionary;

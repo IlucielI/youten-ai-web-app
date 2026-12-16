@@ -9,6 +9,7 @@ export const enDashboard: typeof idDashboard = {
     quotaTitle: 'Daily Transcript Quota',
     quotaRemaining: '{remaining} of {total} recordings remaining',
     quotaRemainingSuffix: 'of {total} recordings remaining',
+    aiUsage: 'AI Usage',
     newRecording: 'New Recording',
   },
   search: {

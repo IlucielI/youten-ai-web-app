@@ -20,3 +20,4 @@ export * from './feedback-dialog';
 export * from './workspace-settings-tab';
 export * from './transcript-canvas';
 export * from './visual-keyframes-gallery';
+export * from './usage-dashboard';

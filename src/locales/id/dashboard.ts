@@ -7,6 +7,7 @@ export const idDashboard = {
     quotaTitle: 'Kuota Transkrip Harian',
     quotaRemaining: '{remaining} dari {total} rekaman tersisa',
     quotaRemainingSuffix: 'dari {total} rekaman tersisa',
+    aiUsage: 'Penggunaan AI',
     newRecording: 'Rekaman Baru',
   },
   search: {
