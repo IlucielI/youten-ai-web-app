@@ -804,4 +804,118 @@ Peran individu terhadap negara dan organisasi.
     expect(screen.getByText('Redis Eviction')).toBeInTheDocument();
     expect(screen.getByText('Uji beban peak traffic')).toBeInTheDocument();
   });
+
+  it('renders MOM_SIMPLE structured template with populated topics, notes, and next actions', () => {
+    render(
+      <SummaryViewer
+        summary={{
+          template_category: TemplateKey.MOM_SIMPLE,
+          structured_data: {
+            meeting_title: 'Sinkronisasi Proyek Q4',
+            meeting_date: '16 Desember 2026',
+            agenda: 'Review milestone dan pembagian tugas rilis',
+            topics: [
+              {
+                topic_title: 'Infrastruktur & Deployment',
+                notes: [
+                  'Cluster staging sudah stabil dengan autoscaling aktif.',
+                  'Perlu penambahan alert latency API.',
+                ],
+                next_actions: [
+                  {
+                    pic: 'Bayu',
+                    action: 'Konfigurasi alert Prometheus untuk p99 latency',
+                    target: '18 Des 2026',
+                  },
+                ],
+              },
+              {
+                topic_title: 'Integrasi Pembayaran',
+                notes: ['Webhook retry sudah teruji di sandbox.'],
+                next_actions: [
+                  {
+                    pic: 'Sinta',
+                    action: 'Verifikasi signature produksi',
+                    target: '',
+                  },
+                ],
+              },
+            ],
+          },
+        }}
+      />
+    );
+
+    expect(screen.getByTestId('mom-simple-summary-renderer')).toBeInTheDocument();
+    expect(screen.getByText('Sinkronisasi Proyek Q4')).toBeInTheDocument();
+    expect(screen.getByText('Tanggal:')).toBeInTheDocument();
+    expect(screen.getByText('16 Desember 2026')).toBeInTheDocument();
+    expect(screen.getByText('Agenda:')).toBeInTheDocument();
+    expect(screen.getByText('Review milestone dan pembagian tugas rilis')).toBeInTheDocument();
+    expect(screen.getByText('1. Infrastruktur & Deployment')).toBeInTheDocument();
+    expect(screen.getByText('2. Integrasi Pembayaran')).toBeInTheDocument();
+    expect(
+      screen.getByText('Cluster staging sudah stabil dengan autoscaling aktif.')
+    ).toBeInTheDocument();
+    expect(screen.getByText('Bayu')).toBeInTheDocument();
+    expect(screen.getByText('Konfigurasi alert Prometheus untuk p99 latency')).toBeInTheDocument();
+    expect(screen.getByText('Target: 18 Des 2026')).toBeInTheDocument();
+    expect(screen.getByText('Sinta')).toBeInTheDocument();
+    expect(screen.getByText('Verifikasi signature produksi')).toBeInTheDocument();
+    expect(screen.queryByText('Target:')).not.toBeInTheDocument();
+  });
+
+  it('renders MOM_SIMPLE gracefully when optional fields are empty or missing', () => {
+    render(
+      <SummaryViewer
+        summary={{
+          template_category: TemplateKey.MOM_SIMPLE,
+          structured_data: {
+            meeting_title: '',
+            meeting_date: null,
+            agenda: undefined,
+            topics: [
+              {
+                topic_title: 'Topik Tanpa Aksi',
+                notes: [],
+                next_actions: [],
+              },
+            ],
+          },
+        }}
+      />
+    );
+
+    expect(screen.getByTestId('mom-simple-summary-renderer')).toBeInTheDocument();
+    expect(screen.getByText('1. Topik Tanpa Aksi')).toBeInTheDocument();
+    expect(screen.queryByText('Tanggal:')).not.toBeInTheDocument();
+    expect(screen.queryByText('Agenda:')).not.toBeInTheDocument();
+    expect(screen.queryByText('Catatan')).not.toBeInTheDocument();
+    expect(screen.queryByText('Next Actions')).not.toBeInTheDocument();
+  });
+
+  it('detects and renders MOM_SIMPLE via fallback when topics with topic_title are present', () => {
+    render(
+      <SummaryViewer
+        summary={{
+          template_category: 'UNKNOWN_CATEGORY',
+          structured_data: {
+            meeting_title: 'Fallback Simple MoM',
+            topics: [
+              {
+                topic_title: 'Diskusi Arsitektur',
+                notes: ['Gunakan event-driven queue'],
+                next_actions: [{ pic: null, action: 'Buat diagram alur', target: null }],
+              },
+            ],
+          },
+        }}
+      />
+    );
+
+    expect(screen.getByTestId('mom-simple-summary-renderer')).toBeInTheDocument();
+    expect(screen.getByText('Fallback Simple MoM')).toBeInTheDocument();
+    expect(screen.getByText('1. Diskusi Arsitektur')).toBeInTheDocument();
+    expect(screen.getByText('Buat diagram alur')).toBeInTheDocument();
+  });
 });

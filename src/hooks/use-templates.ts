@@ -42,6 +42,13 @@ export const FALLBACK_TEMPLATES: DynamicTemplateOption[] = [
     icon: Activity,
   },
   {
+    key: TemplateKey.MOM_SIMPLE,
+    name: 'Minutes of Meeting (Simple)',
+    label: 'Minutes of Meeting (Ringkas)',
+    description: 'Tanggal, agenda, topik pembahasan bernomor, catatan, dan tindak lanjut ringkas.',
+    icon: FileText,
+  },
+  {
     key: TemplateKey.ONE_ON_ONE,
     name: '1-on-1 Performance & Growth',
     label: 'Percakapan 1-on-1',
@@ -110,6 +117,8 @@ export function getTemplateIcon(key: string): React.ComponentType<{ className?: 
   switch (key) {
     case TemplateKey.MOM:
       return Activity;
+    case TemplateKey.MOM_SIMPLE:
+      return FileText;
     case TemplateKey.ONE_ON_ONE:
       return HeartHandshake;
     case TemplateKey.INTERVIEW:

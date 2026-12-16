@@ -5,6 +5,7 @@
 
 export const TemplateKey = {
   MOM: 'MOM',                         // Minutes of Meeting (Agenda, Decisions, Action Items)
+  MOM_SIMPLE: 'MOM_SIMPLE',           // Minutes of Meeting (Ringkas: Tanggal, Agenda, Topik, Catatan, Next Actions)
   ONE_ON_ONE: '1_ON_1',               // 1-on-1 Performance, Wellbeing & Growth Commitments
   INTERVIEW: 'INTERVIEW',             // STAR Scorecard, Competencies, Hiring Recommendation
   TECH_REVIEW: 'TECH_REVIEW',         // RFC / ADR, Rejected Alternatives, NFR Assessment
@@ -24,6 +25,7 @@ export const DefaultTemplateKey = TemplateKey.GENERAL;
 
 export const AllTemplateKeys = [
   TemplateKey.MOM,
+  TemplateKey.MOM_SIMPLE,
   TemplateKey.ONE_ON_ONE,
   TemplateKey.INTERVIEW,
   TemplateKey.TECH_REVIEW,

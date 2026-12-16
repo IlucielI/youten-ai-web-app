@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { TemplateKey } from '@/server/constants/template.constant';
 import {
   MomStructuredDataSchema,
+  MomSimpleStructuredDataSchema,
   OneOnOneStructuredDataSchema,
   InterviewStructuredDataSchema,
   TechReviewStructuredDataSchema,
@@ -15,6 +16,7 @@ import {
 } from '@/server/schemas/summary.schema';
 import {
   MomRenderer,
+  MomSimpleRenderer,
   OneOnOneRenderer,
   InterviewRenderer,
   TechReviewRenderer,
@@ -76,6 +78,14 @@ export function SummaryViewer({ summary, isLoading = false, className }: Summary
         const parsed = MomStructuredDataSchema.safeParse(rawData);
         if (parsed.success) {
           return <MomRenderer data={parsed.data} />;
+        }
+        break;
+      }
+
+      case TemplateKey.MOM_SIMPLE: {
+        const parsed = MomSimpleStructuredDataSchema.safeParse(rawData);
+        if (parsed.success) {
+          return <MomSimpleRenderer data={parsed.data} />;
         }
         break;
       }
@@ -220,6 +230,18 @@ export function SummaryViewer({ summary, isLoading = false, className }: Summary
     const momParsed = MomStructuredDataSchema.safeParse(rawData);
     if (momParsed.success) {
       return <MomRenderer data={momParsed.data} />;
+    }
+
+    const hasSimpleMomTopics =
+      Array.isArray(rawData.topics) &&
+      rawData.topics.some(
+        (topic) => typeof topic === 'object' && topic !== null && 'topic_title' in topic
+      );
+    if (hasSimpleMomTopics) {
+      const momSimpleParsed = MomSimpleStructuredDataSchema.safeParse(rawData);
+      if (momSimpleParsed.success) {
+        return <MomSimpleRenderer data={momSimpleParsed.data} />;
+      }
     }
 
     const interviewParsed = InterviewStructuredDataSchema.safeParse(rawData);
