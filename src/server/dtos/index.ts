@@ -13,4 +13,5 @@ export * from './template.dto';
 export * from './feedback.dto';
 export * from './workspace-chat.dto';
 export * from './calendar.dto';
+export * from './usage.dto';
 

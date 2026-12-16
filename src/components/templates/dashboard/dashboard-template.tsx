@@ -17,6 +17,7 @@ import {
   AlertTriangle,
   FolderOpen,
   Folder,
+  BarChart3,
 } from 'lucide-react';
 import { SearchableSelect } from '@/components/molecules/searchable-select';
 import { Button } from '@/components/atoms/button';
@@ -157,7 +158,18 @@ export const DashboardTemplate: React.FC = () => {
               </div>
             </div>
 
-            {/* Ask AI & New Recording Primary CTAs */}
+            {/* AI Usage, Ask AI & New Recording Primary CTAs */}
+            <Button
+              asChild
+              variant="outline"
+              size="lg"
+              className="rounded-xl font-bold gap-2 border-border hover:bg-muted shadow-xs"
+            >
+              <Link href="/dashboard/usage" data-testid="dashboard-usage-link">
+                <BarChart3 className="w-4 h-4 text-primary" />
+                <span>{t('dashboard.welcome.aiUsage')}</span>
+              </Link>
+            </Button>
             <Button
               type="button"
               variant="outline"

@@ -183,4 +183,26 @@ describe('UserNavDropdown', () => {
 
     expect(useUiStore.getState().activeModal).toBe('feedback');
   });
+
+  it('renders AI Usage link and marks it active when on /dashboard/usage', () => {
+    render(
+      <UserNavDropdown
+        open={true}
+        pathname="/dashboard/usage"
+        user={{ full_name: 'Bayu', email: 'bayu@youten.ai' }}
+      />
+    );
+
+    const usageLink = screen.getByTestId('usage-nav-item');
+    const dashboardLink = screen.getByTestId('dashboard-nav-item');
+
+    expect(usageLink).toHaveAttribute('href', '/dashboard/usage');
+    expect(usageLink).toHaveAttribute('data-active', 'true');
+    expect(usageLink).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('usage-active-indicator')).toBeInTheDocument();
+
+    expect(dashboardLink).toHaveAttribute('data-active', 'false');
+    expect(dashboardLink).not.toHaveAttribute('aria-current');
+    expect(screen.queryByTestId('dashboard-active-indicator')).not.toBeInTheDocument();
+  });
 });

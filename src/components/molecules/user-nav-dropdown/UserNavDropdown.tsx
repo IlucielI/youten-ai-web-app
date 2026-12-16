@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/atoms/dropdown-menu';
-import { Settings, LogOut, ChevronDown, LayoutDashboard, MessageSquarePlus } from 'lucide-react';
+import { Settings, LogOut, ChevronDown, LayoutDashboard, MessageSquarePlus, BarChart3 } from 'lucide-react';
 import { useTranslation } from '@/locales';
 import { useUiStore } from '@/stores/ui.store';
 
@@ -55,7 +55,9 @@ export const UserNavDropdown: React.FC<UserNavDropdownProps> = ({
   const routerPathname = usePathname();
   const currentPath = pathnameProp ?? routerPathname ?? '';
 
-  const isDashboardActive = currentPath === '/dashboard' || currentPath.startsWith('/dashboard/');
+  const isUsageActive = currentPath === '/dashboard/usage' || currentPath.startsWith('/dashboard/usage/');
+  const isDashboardActive =
+    currentPath === '/dashboard' || (currentPath.startsWith('/dashboard/') && !isUsageActive);
   const isSettingsActive = currentPath === '/settings' || currentPath.startsWith('/settings/');
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -155,6 +157,41 @@ export const UserNavDropdown: React.FC<UserNavDropdownProps> = ({
                   className="w-1.5 h-1.5 rounded-full bg-primary shrink-0"
                   aria-hidden="true"
                   data-testid="dashboard-active-indicator"
+                />
+              )}
+            </Link>
+          </DropdownMenuItem>
+        )}
+
+        {/* AI Usage */}
+        {showDashboard && (
+          <DropdownMenuItem asChild className="cursor-pointer">
+            <Link
+              href="/dashboard/usage"
+              aria-current={isUsageActive ? 'page' : undefined}
+              data-active={isUsageActive}
+              className={cn(
+                'flex items-center justify-between w-full px-2.5 py-2 text-xs rounded-md transition-colors',
+                isUsageActive
+                  ? 'bg-primary/10 text-primary font-semibold'
+                  : 'text-foreground hover:text-primary hover:bg-muted font-medium'
+              )}
+              data-testid="usage-nav-item"
+            >
+              <div className="flex items-center gap-2">
+                <BarChart3
+                  className={cn(
+                    'w-4 h-4 transition-colors',
+                    isUsageActive ? 'text-primary' : 'text-muted-foreground group-hover:text-primary'
+                  )}
+                />
+                <span>{t('navbar.userMenu.aiUsage')}</span>
+              </div>
+              {isUsageActive && (
+                <span
+                  className="w-1.5 h-1.5 rounded-full bg-primary shrink-0"
+                  aria-hidden="true"
+                  data-testid="usage-active-indicator"
                 />
               )}
             </Link>

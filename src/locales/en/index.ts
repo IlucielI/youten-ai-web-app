@@ -14,6 +14,7 @@ import { enSettings } from './settings';
 import { enSpeakers } from './speakers';
 import { enShare } from './share';
 import { enFeedback } from './feedback';
+import { enUsage } from './usage';
 
 export const enDictionary: AppDictionary = {
   common: enCommon,
@@ -31,4 +32,5 @@ export const enDictionary: AppDictionary = {
   speakers: enSpeakers,
   share: enShare,
   feedback: enFeedback,
+  usage: enUsage,
 };
