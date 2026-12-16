@@ -46,6 +46,7 @@ export function MeetingBotForm({ onSuccess, className }: MeetingBotFormProps) {
   const templateOptions: SearchableSelectOption[] = useMemo(
     () => [
       { value: 'MOM', label: 'Minutes of Meeting (MOM)', description: 'Ringkasan formal & poin pembahasan' },
+      { value: 'MOM_SIMPLE', label: 'Minutes of Meeting (Ringkas)', description: 'Tanggal, agenda, topik bernomor, catatan & next actions' },
       { value: 'EXECUTIVE', label: 'Executive Summary', description: 'Ikhtisar tingkat tinggi bagi manajemen' },
       { value: 'ACTION_ITEMS', label: 'Action Items & Tasks', description: 'Daftar penugasan dan tindak lanjut' },
       { value: 'STANDUP', label: 'Daily Standup', description: 'Status harian dan hambatan tim' },

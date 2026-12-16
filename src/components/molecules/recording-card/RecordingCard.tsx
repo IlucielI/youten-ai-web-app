@@ -41,6 +41,7 @@ export interface RecordingCardProps {
 export const templateLabels: Record<string, string> = {
   GENERAL: 'Executive Brief',
   MOM: 'Notulen Rapat (MoM)',
+  MOM_SIMPLE: 'Minutes of Meeting (Ringkas)',
   '1_ON_1': '1-on-1 Review',
   DAILY_STANDUP: 'Daily Standup',
   TECH_REVIEW: 'Tech Architecture',
@@ -55,6 +56,7 @@ export const templateLabels: Record<string, string> = {
 export const enTemplateLabels: Record<string, string> = {
   GENERAL: 'Executive Brief',
   MOM: 'Minutes of Meeting (MoM)',
+  MOM_SIMPLE: 'Minutes of Meeting (Simple)',
   '1_ON_1': '1-on-1 Review',
   DAILY_STANDUP: 'Daily Standup',
   TECH_REVIEW: 'Tech Architecture',

@@ -119,6 +119,28 @@ export const MomStructuredDataSchema = z.object({
 });
 export type MomStructuredData = z.infer<typeof MomStructuredDataSchema>;
 
+export const MomSimpleNextActionSchema = z.object({
+  pic: nullableString,
+  action: z.string(),
+  target: nullableString,
+});
+export type MomSimpleNextAction = z.infer<typeof MomSimpleNextActionSchema>;
+
+export const MomSimpleTopicSchema = z.object({
+  topic_title: z.string(),
+  notes: nullableArray(z.string()),
+  next_actions: nullableArray(MomSimpleNextActionSchema),
+});
+export type MomSimpleTopic = z.infer<typeof MomSimpleTopicSchema>;
+
+export const MomSimpleStructuredDataSchema = z.object({
+  meeting_title: nullableString,
+  meeting_date: nullableString,
+  agenda: nullableString,
+  topics: nullableArray(MomSimpleTopicSchema),
+});
+export type MomSimpleStructuredData = z.infer<typeof MomSimpleStructuredDataSchema>;
+
 export const OneOnOneStructuredDataSchema = z.object({
   wellbeing_assessment: z.object({
     sentiment_score: z.enum([
@@ -439,6 +461,7 @@ export type SummaryVersionResponseDto = z.infer<typeof SummaryVersionResponseSch
 export const RegenerateSummaryRequestSchema = z.object({
   template_category: z.enum([
     TemplateKey.MOM,
+    TemplateKey.MOM_SIMPLE,
     TemplateKey.ONE_ON_ONE,
     TemplateKey.INTERVIEW,
     TemplateKey.TECH_REVIEW,

@@ -1,4 +1,5 @@
 export * from './mom-renderer';
+export * from './mom-simple-renderer';
 export * from './meeting-intelligence-sections';
 export * from './one-on-one-renderer';
 export * from './interview-renderer';
