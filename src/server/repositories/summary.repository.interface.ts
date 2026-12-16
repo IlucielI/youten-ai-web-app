@@ -1,6 +1,7 @@
 import {
   RegenerateSummaryRequest,
   SummaryVersionResponse,
+  UpdateSummaryVersionRequest,
 } from '../dtos';
 import { ApiResponse } from '../dtos/response.dto';
 
@@ -16,6 +17,12 @@ export interface ISummaryRepository {
   activateSummaryVersion(
     recordingId: string,
     versionId: string,
+    ownershipToken?: string
+  ): Promise<ApiResponse<SummaryVersionResponse>>;
+  updateSummaryVersion(
+    recordingId: string,
+    versionId: string,
+    payload: UpdateSummaryVersionRequest,
     ownershipToken?: string
   ): Promise<ApiResponse<SummaryVersionResponse>>;
 }

@@ -480,3 +480,10 @@ export const RegenerateSummaryRequestSchema = z.object({
   ownership_token: z.string().optional(),
 });
 export type RegenerateSummaryRequestInput = z.infer<typeof RegenerateSummaryRequestSchema>;
+
+export const UpdateSummaryVersionRequestSchema = z.object({
+  structured_data: z.record(z.string(), z.unknown()),
+  markdown_content: z.string().optional(),
+  ownership_token: z.string().optional(),
+});
+export type UpdateSummaryVersionRequestInput = z.infer<typeof UpdateSummaryVersionRequestSchema>;

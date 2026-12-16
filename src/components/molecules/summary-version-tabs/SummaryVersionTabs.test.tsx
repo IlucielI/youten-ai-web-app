@@ -125,4 +125,33 @@ describe('SummaryVersionTabs Molecule', () => {
     expect(btn).toBeDisabled();
     expect(screen.getByTestId('version-cap-counter')).toHaveTextContent('5/5 versi');
   });
+
+  it('shows Edit button when onEditSummary is provided and hides when editing', () => {
+    const handleEdit = vi.fn();
+    const { rerender } = render(
+      <SummaryVersionTabs
+        versions={sampleVersions}
+        selectedVersionId="ver-2"
+        onSelectVersion={vi.fn()}
+        onEditSummary={handleEdit}
+        isEditingSummary={false}
+      />
+    );
+
+    const editBtn = screen.getByTestId('edit-summary-btn');
+    fireEvent.click(editBtn);
+    expect(handleEdit).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <SummaryVersionTabs
+        versions={sampleVersions}
+        selectedVersionId="ver-2"
+        onSelectVersion={vi.fn()}
+        onEditSummary={handleEdit}
+        isEditingSummary={true}
+      />
+    );
+
+    expect(screen.queryByTestId('edit-summary-btn')).not.toBeInTheDocument();
+  });
 });

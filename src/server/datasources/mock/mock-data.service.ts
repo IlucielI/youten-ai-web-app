@@ -26,6 +26,7 @@ import {
   UpdateSpeakersResponse,
   SummaryVersionResponse,
   RegenerateSummaryRequest,
+  UpdateSummaryVersionRequest,
   CommentResponse,
   CreateCommentRequest,
   SemanticSearchQuery,
@@ -530,6 +531,35 @@ export class MockDataService {
     }
 
     return activated;
+  }
+
+  updateSummaryVersion(
+    recordingId: string,
+    versionId: string,
+    payload: UpdateSummaryVersionRequest
+  ): SummaryVersionResponse | null {
+    const versions = this.summaryVersions.get(recordingId);
+    if (!versions) return null;
+
+    const target = versions.find((v) => v.id === versionId);
+    if (!target) return null;
+
+    target.structured_data = payload.structured_data;
+    if (payload.markdown_content !== undefined) {
+      target.markdown_content = payload.markdown_content;
+    }
+
+    const rec = this.recordings.find((r) => r.id === recordingId);
+    if (rec && rec.active_summary?.id === versionId) {
+      rec.active_summary = {
+        ...rec.active_summary,
+        structured_data: target.structured_data,
+        markdown_content: target.markdown_content,
+        updated_at: new Date().toISOString(),
+      };
+    }
+
+    return target;
   }
 
   // --- Comments Handlers ---

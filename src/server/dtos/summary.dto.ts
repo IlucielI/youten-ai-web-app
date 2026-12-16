@@ -34,3 +34,9 @@ export interface RegenerateSummaryRequest {
   target_audience?: string;
   ownership_token?: string;
 }
+
+export interface UpdateSummaryVersionRequest {
+  structured_data: Record<string, unknown>;
+  markdown_content?: string;
+  ownership_token?: string;
+}

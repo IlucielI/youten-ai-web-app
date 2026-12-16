@@ -5,6 +5,7 @@ import { env } from '../config';
 import {
   RegenerateSummaryRequest,
   SummaryVersionResponse,
+  UpdateSummaryVersionRequest,
 } from '../dtos';
 import { ApiResponse } from '../dtos/response.dto';
 import { ResponseStatus, ResponseCode } from '../constants';
@@ -77,6 +78,31 @@ export class SummaryRepository implements ISummaryRepository {
       `/v1/recordings/${recordingId}/summaries/${versionId}/activate`,
       {},
       { headers, ownershipToken }
+    );
+  }
+
+  async updateSummaryVersion(
+    recordingId: string,
+    versionId: string,
+    payload: UpdateSummaryVersionRequest,
+    ownershipToken?: string
+  ): Promise<ApiResponse<SummaryVersionResponse>> {
+    if (this.useMock) {
+      const data = this.mock.updateSummaryVersion(recordingId, versionId, payload);
+      if (!data) {
+        throw new NotFoundError(`Summary version with id ${versionId} not found`);
+      }
+      return this.successResponse(data, 'Summary version updated successfully');
+    }
+    const token = ownershipToken || payload.ownership_token;
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers['x-ownership-token'] = token;
+    }
+    return this.http.patch<ApiResponse<SummaryVersionResponse>>(
+      `/v1/recordings/${recordingId}/summaries/${versionId}`,
+      payload,
+      { headers, ownershipToken: token }
     );
   }
 

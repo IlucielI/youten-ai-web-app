@@ -17,6 +17,7 @@ import {
   RecordingFilterQuery,
   SummaryVersionResponse,
   RegenerateSummaryRequest,
+  UpdateSummaryVersionRequest,
   UpdateTranscriptSegmentRequest,
   TranscriptSegmentDTO,
   VideoKeyframeDTO,
@@ -53,6 +54,12 @@ export interface IRecordingService {
   activateSummaryVersion(
     id: string,
     versionId: string,
+    ownershipToken?: string
+  ): Promise<ApiResponse<SummaryVersionResponse>>;
+  updateSummaryVersion(
+    id: string,
+    versionId: string,
+    payload: UpdateSummaryVersionRequest,
     ownershipToken?: string
   ): Promise<ApiResponse<SummaryVersionResponse>>;
   getKeyframes(

@@ -1,6 +1,6 @@
 import { DomainLimits } from '@/server/constants/recording.constant';
 import { Button } from '@/components/atoms/button';
-import { Check, Sparkles, History, Loader2, Star } from 'lucide-react';
+import { Check, Sparkles, History, Loader2, Star, Pencil } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/locales';
 
@@ -18,6 +18,9 @@ export interface SummaryVersionTabsProps {
   onSelectVersion: (versionId: string) => void;
   onActivateVersion?: (versionId: string) => void;
   onOpenRegenerate?: () => void;
+  onEditSummary?: () => void;
+  isEditingSummary?: boolean;
+  canEditSummary?: boolean;
   isActivating?: boolean;
   className?: string;
 }
@@ -28,6 +31,9 @@ export function SummaryVersionTabs({
   onSelectVersion,
   onActivateVersion,
   onOpenRegenerate,
+  onEditSummary,
+  isEditingSummary = false,
+  canEditSummary = true,
   isActivating = false,
   className,
 }: SummaryVersionTabsProps) {
@@ -111,6 +117,21 @@ export function SummaryVersionTabs({
                 <span>{t('recording.versions.makeActive')}</span>
               </>
             )}
+          </Button>
+        )}
+
+        {/* Edit Summary Button */}
+        {onEditSummary && canEditSummary && !isEditingSummary && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onEditSummary}
+            className="h-7 text-xs gap-1"
+            data-testid="edit-summary-btn"
+          >
+            <Pencil className="h-3 w-3" />
+            <span>{t('recording.versions.editSummary')}</span>
           </Button>
         )}
 
