@@ -8,6 +8,7 @@ export const enUsage: typeof idUsage = {
   filters: {
     preset7d: '7 Days',
     preset30d: '30 Days',
+    allTime: 'All Time',
     presetCustom: 'Custom',
     startDate: 'Start Date',
     endDate: 'End Date',
@@ -15,6 +16,7 @@ export const enUsage: typeof idUsage = {
     serviceLabel: 'Service',
     currencyLabel: 'Currency',
     apply: 'Apply',
+    invalidRange: 'Start date must be before or equal to end date',
   },
   kpi: {
     totalTokens: 'Total Tokens',

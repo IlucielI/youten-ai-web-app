@@ -6,6 +6,7 @@ export const idUsage = {
   filters: {
     preset7d: '7 Hari',
     preset30d: '30 Hari',
+    allTime: 'Semua Waktu',
     presetCustom: 'Kustom',
     startDate: 'Tanggal Mulai',
     endDate: 'Tanggal Akhir',
@@ -13,6 +14,7 @@ export const idUsage = {
     serviceLabel: 'Layanan',
     currencyLabel: 'Mata Uang',
     apply: 'Terapkan',
+    invalidRange: 'Tanggal mulai harus sebelum atau sama dengan tanggal akhir',
   },
   kpi: {
     totalTokens: 'Total Token',

@@ -125,7 +125,7 @@ describe('UsageDashboard', () => {
     expect(backLink).toHaveAttribute('href', '/dashboard');
   });
 
-  it('triggers refetch when switching date presets, custom dates, service filter, and pagination', async () => {
+  it('triggers refetch when switching date presets, applying custom dates, service filter, and pagination', async () => {
     const fetchSpy = vi.spyOn(apiClient, 'apiFetch').mockResolvedValue({
       status: 'success',
       data: mockUsageData,
@@ -143,12 +143,34 @@ describe('UsageDashboard', () => {
       expect(fetchSpy).toHaveBeenCalledTimes(2);
     });
 
-    // Switch to custom preset and verify date inputs appear
-    fireEvent.click(screen.getByTestId('preset-custom-btn'));
-    const startInput = screen.getByTestId('custom-start-date');
-    fireEvent.change(startInput, { target: { value: '2026-10-01' } });
+    // Switch to All Time preset (no start_date / end_date params)
+    fireEvent.click(screen.getByTestId('preset-all-btn'));
     await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledTimes(3);
+    });
+    const allTimeUrl = fetchSpy.mock.calls[2][0] as string;
+    expect(allTimeUrl).not.toContain('start_date=');
+    expect(allTimeUrl).not.toContain('end_date=');
+
+    // Switch to custom preset: does NOT refetch, initializes fallback 30-day draft dates
+    fireEvent.click(screen.getByTestId('preset-custom-btn'));
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+    const startInput = screen.getByTestId('custom-start-date') as HTMLInputElement;
+    const endInput = screen.getByTestId('custom-end-date') as HTMLInputElement;
+    expect(startInput.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(endInput.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+
+    // Draft-only edits do NOT trigger refetch until Apply is clicked
+    fireEvent.change(startInput, { target: { value: '2026-10-01' } });
+    fireEvent.change(endInput, { target: { value: '2026-10-10' } });
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+
+    // Click Apply triggers fetch with custom dates
+    fireEvent.click(screen.getByTestId('custom-apply-btn'));
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledTimes(4);
       expect(fetchSpy).toHaveBeenLastCalledWith(expect.stringContaining('start_date=2026-10-01'));
+      expect(fetchSpy).toHaveBeenLastCalledWith(expect.stringContaining('end_date=2026-10-10'));
     });
 
     // Filter by service_type
@@ -161,6 +183,53 @@ describe('UsageDashboard', () => {
     fireEvent.click(screen.getByTestId('usage-next-page'));
     await waitFor(() => {
       expect(fetchSpy).toHaveBeenLastCalledWith(expect.stringContaining('page=2'));
+    });
+  });
+
+  it('validates custom date range and disables Apply when start > end or dates are missing', async () => {
+    const fetchSpy = vi.spyOn(apiClient, 'apiFetch').mockResolvedValue({
+      status: 'success',
+      data: mockUsageData,
+    });
+
+    render(<UsageDashboard />);
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    });
+
+    fireEvent.click(screen.getByTestId('preset-custom-btn'));
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    const startInput = screen.getByTestId('custom-start-date');
+    const endInput = screen.getByTestId('custom-end-date');
+    const applyBtn = screen.getByTestId('custom-apply-btn');
+
+    // Start > End shows validation error and disables Apply
+    fireEvent.change(startInput, { target: { value: '2026-10-15' } });
+    fireEvent.change(endInput, { target: { value: '2026-10-10' } });
+
+    expect(screen.getByTestId('custom-date-error')).toHaveTextContent(
+      'Start date must be before or equal to end date'
+    );
+    expect(applyBtn).toBeDisabled();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    // Missing date disables Apply without showing range error
+    fireEvent.change(endInput, { target: { value: '' } });
+    expect(screen.queryByTestId('custom-date-error')).not.toBeInTheDocument();
+    expect(applyBtn).toBeDisabled();
+
+    // Valid range enables Apply and clears error
+    fireEvent.change(endInput, { target: { value: '2026-10-20' } });
+    expect(screen.queryByTestId('custom-date-error')).not.toBeInTheDocument();
+    expect(applyBtn).not.toBeDisabled();
+
+    fireEvent.click(applyBtn);
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(fetchSpy).toHaveBeenLastCalledWith(expect.stringContaining('start_date=2026-10-15'));
+      expect(fetchSpy).toHaveBeenLastCalledWith(expect.stringContaining('end_date=2026-10-20'));
     });
   });
 
