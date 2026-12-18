@@ -849,11 +849,34 @@ export class MockDataService {
   }
 
   getUserAIUsageStats(query?: UserAIUsageStatsQuery): UserAIUsageStatsResponse {
+    const USD_TO_IDR_RATE = 16000;
     const page = Math.max(1, Number(query?.page) || 1);
     const limit = Math.min(100, Math.max(1, Number(query?.limit) || 10));
     const serviceFilter = query?.service_type?.trim().toUpperCase();
 
-    const allItems: AIUsageLogItemDTO[] = [
+    const estimateCostUsd = (
+      modelName: string,
+      promptTokens: number,
+      completionTokens: number,
+      audioSeconds: number
+    ): number => {
+      switch (modelName) {
+        case 'gpt-4o-mini':
+          return Number(((promptTokens * 0.15 + completionTokens * 0.6) / 1_000_000).toFixed(6));
+        case 'gpt-4o':
+          return Number(((promptTokens * 2.5 + completionTokens * 10) / 1_000_000).toFixed(6));
+        case 'whisper-1':
+          return Number(((audioSeconds / 60) * 0.006).toFixed(6));
+        case 'nova-2':
+          return Number(((audioSeconds / 60) * 0.0043).toFixed(6));
+        case 'text-embedding-3-small':
+          return Number(((promptTokens * 0.02) / 1_000_000).toFixed(6));
+        default:
+          return 0;
+      }
+    };
+
+    const rawItems: AIUsageLogItemDTO[] = [
       {
         id: 'usage-log-1',
         recording_id: mockRecordingDetail.id,
@@ -940,6 +963,20 @@ export class MockDataService {
       },
     ];
 
+    const allItems: AIUsageLogItemDTO[] = rawItems.map((item) => {
+      const costUsd = estimateCostUsd(
+        item.model_name,
+        item.prompt_tokens,
+        item.completion_tokens,
+        item.audio_seconds
+      );
+      return {
+        ...item,
+        estimated_cost_usd: costUsd,
+        estimated_cost_idr: Number((costUsd * USD_TO_IDR_RATE).toFixed(2)),
+      };
+    });
+
     const filteredItems = serviceFilter
       ? allItems.filter((item) => item.service_type.toUpperCase() === serviceFilter)
       : allItems;
@@ -949,13 +986,15 @@ export class MockDataService {
     const offset = (page - 1) * limit;
     const pagedItems = filteredItems.slice(offset, offset + limit);
 
-    const summary = filteredItems.reduce(
+    const summaryTotals = filteredItems.reduce(
       (acc, item) => ({
         total_prompt_tokens: acc.total_prompt_tokens + item.prompt_tokens,
         total_completion_tokens: acc.total_completion_tokens + item.completion_tokens,
         total_tokens: acc.total_tokens + item.total_tokens,
         total_audio_seconds: acc.total_audio_seconds + item.audio_seconds,
         total_requests: acc.total_requests + 1,
+        estimated_cost_usd: acc.estimated_cost_usd + (item.estimated_cost_usd ?? 0),
+        estimated_cost_idr: acc.estimated_cost_idr + (item.estimated_cost_idr ?? 0),
       }),
       {
         total_prompt_tokens: 0,
@@ -963,8 +1002,17 @@ export class MockDataService {
         total_tokens: 0,
         total_audio_seconds: 0,
         total_requests: 0,
+        estimated_cost_usd: 0,
+        estimated_cost_idr: 0,
       }
     );
+
+    const summary: UserAIUsageStatsResponse['summary'] = {
+      ...summaryTotals,
+      estimated_cost_usd: Number(summaryTotals.estimated_cost_usd.toFixed(6)),
+      estimated_cost_idr: Number(summaryTotals.estimated_cost_idr.toFixed(2)),
+      currency_rate_usd_to_idr: USD_TO_IDR_RATE,
+    };
 
     const breakdownMap = new Map<string, UserAIUsageStatsResponse['breakdown'][number]>();
     for (const item of filteredItems) {
@@ -977,12 +1025,20 @@ export class MockDataService {
         total_tokens: 0,
         audio_seconds: 0,
         requests: 0,
+        estimated_cost_usd: 0,
+        estimated_cost_idr: 0,
       };
       existing.prompt_tokens += item.prompt_tokens;
       existing.completion_tokens += item.completion_tokens;
       existing.total_tokens += item.total_tokens;
       existing.audio_seconds += item.audio_seconds;
       existing.requests += 1;
+      existing.estimated_cost_usd = Number(
+        ((existing.estimated_cost_usd ?? 0) + (item.estimated_cost_usd ?? 0)).toFixed(6)
+      );
+      existing.estimated_cost_idr = Number(
+        ((existing.estimated_cost_idr ?? 0) + (item.estimated_cost_idr ?? 0)).toFixed(2)
+      );
       breakdownMap.set(key, existing);
     }
 
@@ -997,6 +1053,8 @@ export class MockDataService {
         total_tokens: 0,
         audio_seconds: 0,
         requests: 0,
+        estimated_cost_usd: 0,
+        estimated_cost_idr: 0,
       });
     }
     for (const item of filteredItems) {
@@ -1008,12 +1066,20 @@ export class MockDataService {
         total_tokens: 0,
         audio_seconds: 0,
         requests: 0,
+        estimated_cost_usd: 0,
+        estimated_cost_idr: 0,
       };
       entry.prompt_tokens += item.prompt_tokens;
       entry.completion_tokens += item.completion_tokens;
       entry.total_tokens += item.total_tokens;
       entry.audio_seconds += item.audio_seconds;
       entry.requests += 1;
+      entry.estimated_cost_usd = Number(
+        ((entry.estimated_cost_usd ?? 0) + (item.estimated_cost_usd ?? 0)).toFixed(6)
+      );
+      entry.estimated_cost_idr = Number(
+        ((entry.estimated_cost_idr ?? 0) + (item.estimated_cost_idr ?? 0)).toFixed(2)
+      );
       dailyMap.set(dateStr, entry);
     }
 

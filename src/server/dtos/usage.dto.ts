@@ -4,6 +4,9 @@ export interface AIUsageSummaryDTO {
   total_tokens: number;
   total_audio_seconds: number;
   total_requests: number;
+  estimated_cost_usd?: number;
+  estimated_cost_idr?: number;
+  currency_rate_usd_to_idr?: number;
 }
 
 export interface AIUsageDailyTrendDTO {
@@ -13,6 +16,8 @@ export interface AIUsageDailyTrendDTO {
   total_tokens: number;
   audio_seconds: number;
   requests: number;
+  estimated_cost_usd?: number;
+  estimated_cost_idr?: number;
 }
 
 export interface AIUsageBreakdownDTO {
@@ -23,6 +28,8 @@ export interface AIUsageBreakdownDTO {
   total_tokens: number;
   audio_seconds: number;
   requests: number;
+  estimated_cost_usd?: number;
+  estimated_cost_idr?: number;
 }
 
 export interface AIUsageLogItemDTO {
@@ -38,6 +45,8 @@ export interface AIUsageLogItemDTO {
   audio_seconds: number;
   latency_ms: number;
   created_at: string;
+  estimated_cost_usd?: number;
+  estimated_cost_idr?: number;
 }
 
 export interface AIUsagePaginationDTO {

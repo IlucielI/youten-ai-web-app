@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -15,6 +15,7 @@ import {
   ChevronRight,
   ExternalLink,
   Calendar,
+  DollarSign,
 } from 'lucide-react';
 import { Button } from '@/components/atoms/button';
 import { Badge } from '@/components/atoms/badge';
@@ -33,8 +34,36 @@ import { AIUsageDailyTrendDTO } from '@/server/dtos';
 
 const SERVICE_FILTER_OPTIONS = ['STT', 'SUMMARIZATION', 'CHAT', 'EMBEDDING'] as const;
 
+export type UsageCurrency = 'USD' | 'IDR';
+
 export function formatNumber(value: number): string {
   return value.toLocaleString();
+}
+
+export function formatUSD(value: number): string {
+  const safe = Number.isFinite(value) ? value : 0;
+  if (safe === 0) return '$0.00';
+  const abs = Math.abs(safe);
+  const decimals = abs >= 1 ? 2 : abs >= 0.01 ? 3 : 4;
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(safe);
+}
+
+export function formatIDR(value: number): string {
+  const safe = Number.isFinite(value) ? Math.round(value) : 0;
+  return `Rp ${safe.toLocaleString('id-ID')}`;
+}
+
+export function formatCost(
+  usd: number | undefined,
+  idr: number | undefined,
+  currency: UsageCurrency
+): string {
+  return currency === 'IDR' ? formatIDR(idr ?? 0) : formatUSD(usd ?? 0);
 }
 
 export function formatAudioDuration(seconds: number): string {
@@ -249,6 +278,7 @@ const DailyTrendChart: React.FC<DailyTrendChartProps> = ({
 
 export const UsageDashboard: React.FC = () => {
   const { t, locale } = useTranslation();
+  const [currency, setCurrency] = useState<UsageCurrency>('USD');
   const {
     data,
     loading,
@@ -272,6 +302,8 @@ export const UsageDashboard: React.FC = () => {
     total_tokens: 0,
     total_audio_seconds: 0,
     total_requests: 0,
+    estimated_cost_usd: 0,
+    estimated_cost_idr: 0,
   };
 
   const promptPct =
@@ -381,24 +413,53 @@ export const UsageDashboard: React.FC = () => {
           )}
         </div>
 
-        <div className="flex items-center gap-2">
-          <label htmlFor="usage-service-filter" className="text-xs font-medium text-muted-foreground">
-            {t('usage.filters.serviceLabel')}:
-          </label>
-          <select
-            id="usage-service-filter"
-            data-testid="service-type-select"
-            value={serviceType}
-            onChange={(e) => updateServiceType(e.target.value)}
-            className="h-9 px-3 text-xs font-medium bg-background border border-border rounded-xl text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
-          >
-            <option value="">{t('usage.filters.allServices')}</option>
-            {SERVICE_FILTER_OPTIONS.map((svc) => (
-              <option key={svc} value={svc}>
-                {svc}
-              </option>
-            ))}
-          </select>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-muted-foreground">
+              {t('usage.filters.currencyLabel')}:
+            </span>
+            <div
+              data-testid="currency-toggle"
+              className="inline-flex items-center bg-muted p-1 rounded-xl border border-border"
+            >
+              {(['USD', 'IDR'] as const).map((curr) => (
+                <button
+                  key={curr}
+                  type="button"
+                  aria-pressed={currency === curr}
+                  data-testid={`currency-${curr.toLowerCase()}-btn`}
+                  onClick={() => setCurrency(curr)}
+                  className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                    currency === curr
+                      ? 'bg-background text-primary shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {curr}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <label htmlFor="usage-service-filter" className="text-xs font-medium text-muted-foreground">
+              {t('usage.filters.serviceLabel')}:
+            </label>
+            <select
+              id="usage-service-filter"
+              data-testid="service-type-select"
+              value={serviceType}
+              onChange={(e) => updateServiceType(e.target.value)}
+              className="h-9 px-3 text-xs font-medium bg-background border border-border rounded-xl text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
+            >
+              <option value="">{t('usage.filters.allServices')}</option>
+              {SERVICE_FILTER_OPTIONS.map((svc) => (
+                <option key={svc} value={svc}>
+                  {svc}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </section>
 
@@ -439,8 +500,8 @@ export const UsageDashboard: React.FC = () => {
       {/* Loading Skeleton */}
       {loading && !data ? (
         <div data-testid="usage-loading-skeleton" className="space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {[1, 2, 3, 4].map((i) => (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            {[1, 2, 3, 4, 5].map((i) => (
               <Skeleton key={i} className="h-28 rounded-2xl" />
             ))}
           </div>
@@ -452,7 +513,7 @@ export const UsageDashboard: React.FC = () => {
           {/* KPI Summary Cards */}
           <section
             data-testid="usage-kpi-cards"
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4"
           >
             {/* Total Tokens */}
             <div className="bg-card text-card-foreground rounded-2xl border border-border p-5 shadow-xs space-y-2">
@@ -529,6 +590,41 @@ export const UsageDashboard: React.FC = () => {
                 {formatNumber(summary.total_requests)}
               </p>
             </div>
+
+            {/* Estimated Cost */}
+            <div
+              data-testid="kpi-estimated-cost"
+              className="bg-card text-card-foreground rounded-2xl border border-border p-5 shadow-xs space-y-1.5"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-muted-foreground">
+                  {t('usage.kpi.estimatedCost')}
+                </span>
+                <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                  <DollarSign className="w-4 h-4" />
+                </div>
+              </div>
+              <p
+                data-testid="kpi-estimated-cost-primary"
+                className="text-2xl font-extrabold tracking-tight tabular-nums"
+              >
+                {formatCost(summary.estimated_cost_usd, summary.estimated_cost_idr, currency)}
+              </p>
+              <p
+                data-testid="kpi-estimated-cost-equivalent"
+                className="text-xs font-medium text-muted-foreground tabular-nums"
+              >
+                ≈{' '}
+                {formatCost(
+                  summary.estimated_cost_usd,
+                  summary.estimated_cost_idr,
+                  currency === 'USD' ? 'IDR' : 'USD'
+                )}
+              </p>
+              <p className="text-[11px] text-muted-foreground/80 leading-tight">
+                {t('usage.kpi.estimateNote')}
+              </p>
+            </div>
           </section>
 
           {/* Daily Trend Chart */}
@@ -568,6 +664,7 @@ export const UsageDashboard: React.FC = () => {
                       <TableHead className="text-right">{t('usage.breakdown.totalTokens')}</TableHead>
                       <TableHead className="text-right">{t('usage.breakdown.audioDuration')}</TableHead>
                       <TableHead className="text-right">{t('usage.breakdown.requests')}</TableHead>
+                      <TableHead className="text-right">{t('usage.breakdown.estCost')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -593,6 +690,9 @@ export const UsageDashboard: React.FC = () => {
                         </TableCell>
                         <TableCell className="text-right tabular-nums">
                           {formatNumber(row.requests)}
+                        </TableCell>
+                        <TableCell className="text-right font-semibold tabular-nums">
+                          {formatCost(row.estimated_cost_usd, row.estimated_cost_idr, currency)}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -629,6 +729,7 @@ export const UsageDashboard: React.FC = () => {
                         <TableHead className="text-right">{t('usage.activity.tokens')}</TableHead>
                         <TableHead className="text-right">{t('usage.activity.audio')}</TableHead>
                         <TableHead className="text-right">{t('usage.activity.latency')}</TableHead>
+                        <TableHead className="text-right">{t('usage.activity.estCost')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -671,6 +772,9 @@ export const UsageDashboard: React.FC = () => {
                           </TableCell>
                           <TableCell className="text-right text-xs tabular-nums text-muted-foreground">
                             {formatNumber(item.latency_ms)} ms
+                          </TableCell>
+                          <TableCell className="text-right text-xs font-semibold tabular-nums">
+                            {formatCost(item.estimated_cost_usd, item.estimated_cost_idr, currency)}
                           </TableCell>
                         </TableRow>
                       ))}
