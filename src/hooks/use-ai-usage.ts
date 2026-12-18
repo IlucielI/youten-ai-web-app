@@ -3,7 +3,7 @@ import { apiFetch, ApiClientError } from '@/lib/api-client';
 import { ApiResponse, UserAIUsageStatsResponse } from '@/server/dtos';
 import { useWorkspaceStore } from '@/stores/workspace.store';
 
-export type UsageDatePreset = '7d' | '30d' | 'custom';
+export type UsageDatePreset = '7d' | '30d' | 'all' | 'custom';
 
 function formatDateInput(date: Date): string {
   return date.toISOString().slice(0, 10);
@@ -32,7 +32,10 @@ export function useAIUsage(options: UseAIUsageOptions = {}) {
   const workspaceId = activeWorkspace?.id;
 
   const initialDates = useMemo(
-    () => getPresetDates(initialPreset === '30d' ? '30d' : '7d'),
+    () =>
+      initialPreset === 'all'
+        ? { startDate: '', endDate: '' }
+        : getPresetDates(initialPreset === '30d' ? '30d' : '7d'),
     [initialPreset]
   );
 
@@ -49,12 +52,18 @@ export function useAIUsage(options: UseAIUsageOptions = {}) {
 
   const selectPreset = useCallback((preset: UsageDatePreset) => {
     setDatePreset(preset);
-    setPage(1);
-    if (preset === '7d' || preset === '30d') {
-      const range = getPresetDates(preset);
-      setStartDate(range.startDate);
-      setEndDate(range.endDate);
+    if (preset === 'custom') {
+      return;
     }
+    setPage(1);
+    if (preset === 'all') {
+      setStartDate('');
+      setEndDate('');
+      return;
+    }
+    const range = getPresetDates(preset);
+    setStartDate(range.startDate);
+    setEndDate(range.endDate);
   }, []);
 
   const updateCustomRange = useCallback((nextStart: string, nextEnd: string) => {

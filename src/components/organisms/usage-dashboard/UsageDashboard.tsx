@@ -276,6 +276,15 @@ const DailyTrendChart: React.FC<DailyTrendChartProps> = ({
   );
 };
 
+function getFallbackCustomRange(): { startDate: string; endDate: string } {
+  const end = new Date();
+  const start = new Date(end.getTime() - 29 * 86400000);
+  return {
+    startDate: start.toISOString().slice(0, 10),
+    endDate: end.toISOString().slice(0, 10),
+  };
+}
+
 export const UsageDashboard: React.FC = () => {
   const { t, locale } = useTranslation();
   const [currency, setCurrency] = useState<UsageCurrency>('USD');
@@ -296,6 +305,33 @@ export const UsageDashboard: React.FC = () => {
     refresh,
   } = useAIUsage();
 
+  const [draftStartDate, setDraftStartDate] = useState<string>(startDate);
+  const [draftEndDate, setDraftEndDate] = useState<string>(endDate);
+
+  const isMissingDates = !draftStartDate || !draftEndDate;
+  const isInvalidRange = Boolean(draftStartDate && draftEndDate && draftStartDate > draftEndDate);
+
+  const handleSelectPreset = (preset: UsageDatePreset) => {
+    if (preset === 'custom') {
+      if (startDate && endDate) {
+        setDraftStartDate(startDate);
+        setDraftEndDate(endDate);
+      } else {
+        const fallback = getFallbackCustomRange();
+        setDraftStartDate(fallback.startDate);
+        setDraftEndDate(fallback.endDate);
+      }
+    }
+    selectPreset(preset);
+  };
+
+  const handleApplyCustomRange = () => {
+    if (isMissingDates || isInvalidRange) {
+      return;
+    }
+    updateCustomRange(draftStartDate, draftEndDate);
+  };
+
   const summary = data?.summary ?? {
     total_prompt_tokens: 0,
     total_completion_tokens: 0,
@@ -315,6 +351,7 @@ export const UsageDashboard: React.FC = () => {
   const presets: { key: UsageDatePreset; label: string }[] = [
     { key: '7d', label: t('usage.filters.preset7d') },
     { key: '30d', label: t('usage.filters.preset30d') },
+    { key: 'all', label: t('usage.filters.allTime') },
     { key: 'custom', label: t('usage.filters.presetCustom') },
   ];
 
@@ -375,7 +412,7 @@ export const UsageDashboard: React.FC = () => {
                 type="button"
                 aria-pressed={datePreset === preset.key}
                 data-testid={`preset-${preset.key}-btn`}
-                onClick={() => selectPreset(preset.key)}
+                onClick={() => handleSelectPreset(preset.key)}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                   datePreset === preset.key
                     ? 'bg-background text-primary shadow-xs'
@@ -388,27 +425,48 @@ export const UsageDashboard: React.FC = () => {
           </div>
 
           {datePreset === 'custom' && (
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
+            <div className="flex flex-col gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
+                  <input
+                    type="date"
+                    aria-label={t('usage.filters.startDate')}
+                    data-testid="custom-start-date"
+                    value={draftStartDate}
+                    onChange={(e) => setDraftStartDate(e.target.value)}
+                    className="px-2.5 py-1.5 text-xs bg-background border border-border rounded-xl text-foreground"
+                  />
+                </div>
+                <span className="text-xs text-muted-foreground">-</span>
                 <input
                   type="date"
-                  aria-label={t('usage.filters.startDate')}
-                  data-testid="custom-start-date"
-                  value={startDate}
-                  onChange={(e) => updateCustomRange(e.target.value, endDate)}
+                  aria-label={t('usage.filters.endDate')}
+                  data-testid="custom-end-date"
+                  value={draftEndDate}
+                  onChange={(e) => setDraftEndDate(e.target.value)}
                   className="px-2.5 py-1.5 text-xs bg-background border border-border rounded-xl text-foreground"
                 />
+                <Button
+                  type="button"
+                  size="sm"
+                  data-testid="custom-apply-btn"
+                  disabled={isMissingDates || isInvalidRange}
+                  onClick={handleApplyCustomRange}
+                  className="rounded-xl text-xs cursor-pointer"
+                >
+                  {t('usage.filters.apply')}
+                </Button>
               </div>
-              <span className="text-xs text-muted-foreground">-</span>
-              <input
-                type="date"
-                aria-label={t('usage.filters.endDate')}
-                data-testid="custom-end-date"
-                value={endDate}
-                onChange={(e) => updateCustomRange(startDate, e.target.value)}
-                className="px-2.5 py-1.5 text-xs bg-background border border-border rounded-xl text-foreground"
-              />
+              {isInvalidRange && (
+                <p
+                  data-testid="custom-date-error"
+                  role="alert"
+                  className="text-xs text-destructive font-medium"
+                >
+                  {t('usage.filters.invalidRange')}
+                </p>
+              )}
             </div>
           )}
         </div>
