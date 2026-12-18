@@ -14,6 +14,9 @@ const mockUsageData: UserAIUsageStatsResponse = {
     total_tokens: 15000,
     total_audio_seconds: 3720,
     total_requests: 8,
+    estimated_cost_usd: 0.3756,
+    estimated_cost_idr: 6010,
+    currency_rate_usd_to_idr: 16000,
   },
   daily_trend: [
     {
@@ -23,6 +26,8 @@ const mockUsageData: UserAIUsageStatsResponse = {
       total_tokens: 6200,
       audio_seconds: 1800,
       requests: 3,
+      estimated_cost_usd: 0.1815,
+      estimated_cost_idr: 2904,
     },
     {
       date: '2026-10-06',
@@ -31,6 +36,8 @@ const mockUsageData: UserAIUsageStatsResponse = {
       total_tokens: 8800,
       audio_seconds: 1920,
       requests: 5,
+      estimated_cost_usd: 0.1941,
+      estimated_cost_idr: 3106,
     },
   ],
   breakdown: [
@@ -42,6 +49,8 @@ const mockUsageData: UserAIUsageStatsResponse = {
       total_tokens: 15000,
       audio_seconds: 0,
       requests: 6,
+      estimated_cost_usd: 0.0036,
+      estimated_cost_idr: 58,
     },
     {
       service_type: 'STT',
@@ -51,6 +60,8 @@ const mockUsageData: UserAIUsageStatsResponse = {
       total_tokens: 0,
       audio_seconds: 3720,
       requests: 2,
+      estimated_cost_usd: 0.372,
+      estimated_cost_idr: 5952,
     },
   ],
   items: [
@@ -67,6 +78,8 @@ const mockUsageData: UserAIUsageStatsResponse = {
       audio_seconds: 0,
       latency_ms: 1120,
       created_at: '2026-10-06T10:00:00Z',
+      estimated_cost_usd: 0.0012,
+      estimated_cost_idr: 19,
     },
   ],
   pagination: {
@@ -169,5 +182,40 @@ describe('UsageDashboard', () => {
       expect(fetchSpy).toHaveBeenCalledTimes(2);
       expect(screen.getByTestId('kpi-total-tokens')).toHaveTextContent('15,000');
     });
+  });
+
+  it('displays estimated costs in USD by default and switches to IDR when currency toggle is clicked', async () => {
+    vi.spyOn(apiClient, 'apiFetch').mockResolvedValue({
+      status: 'success',
+      data: mockUsageData,
+    });
+
+    render(<UsageDashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('kpi-estimated-cost-primary')).toHaveTextContent('$0.376');
+    });
+
+    expect(screen.getByTestId('kpi-estimated-cost-equivalent')).toHaveTextContent('≈ Rp 6.010');
+    expect(screen.getByTestId('currency-usd-btn')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('currency-idr-btn')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('usage-breakdown-section')).toHaveTextContent('$0.0036');
+    expect(screen.getByTestId('usage-breakdown-section')).toHaveTextContent('$0.372');
+    expect(screen.getByTestId('usage-activity-section')).toHaveTextContent('$0.0012');
+
+    // Switch to IDR
+    fireEvent.click(screen.getByTestId('currency-idr-btn'));
+
+    expect(screen.getByTestId('currency-idr-btn')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('currency-usd-btn')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('kpi-estimated-cost-primary')).toHaveTextContent('Rp 6.010');
+    expect(screen.getByTestId('kpi-estimated-cost-equivalent')).toHaveTextContent('≈ $0.376');
+    expect(screen.getByTestId('usage-breakdown-section')).toHaveTextContent('Rp 58');
+    expect(screen.getByTestId('usage-breakdown-section')).toHaveTextContent('Rp 5.952');
+    expect(screen.getByTestId('usage-activity-section')).toHaveTextContent('Rp 19');
+
+    // Switch back to USD
+    fireEvent.click(screen.getByTestId('currency-usd-btn'));
+    expect(screen.getByTestId('kpi-estimated-cost-primary')).toHaveTextContent('$0.376');
   });
 });

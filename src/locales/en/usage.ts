@@ -13,6 +13,7 @@ export const enUsage: typeof idUsage = {
     endDate: 'End Date',
     allServices: 'All Services',
     serviceLabel: 'Service',
+    currencyLabel: 'Currency',
     apply: 'Apply',
   },
   kpi: {
@@ -22,6 +23,8 @@ export const enUsage: typeof idUsage = {
     completionLabel: 'Completion',
     audioDuration: 'Audio Duration',
     totalRequests: 'Total Requests',
+    estimatedCost: 'Estimated Cost',
+    estimateNote: 'Estimate based on standard model rates',
   },
   trend: {
     title: 'Daily Token Trend',
@@ -39,6 +42,7 @@ export const enUsage: typeof idUsage = {
     totalTokens: 'Total Tokens',
     audioDuration: 'Audio Duration',
     requests: 'Requests',
+    estCost: 'Est. Cost',
     empty: 'No service or model breakdown data yet.',
   },
   activity: {
@@ -51,6 +55,7 @@ export const enUsage: typeof idUsage = {
     tokens: 'Tokens (P / C)',
     audio: 'Audio',
     latency: 'Latency',
+    estCost: 'Est. Cost',
     untitledRecording: 'Workspace Activity',
     empty: 'No AI usage activity recorded in this period.',
   },

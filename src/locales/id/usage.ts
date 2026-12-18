@@ -11,6 +11,7 @@ export const idUsage = {
     endDate: 'Tanggal Akhir',
     allServices: 'Semua Layanan',
     serviceLabel: 'Layanan',
+    currencyLabel: 'Mata Uang',
     apply: 'Terapkan',
   },
   kpi: {
@@ -20,6 +21,8 @@ export const idUsage = {
     completionLabel: 'Completion',
     audioDuration: 'Durasi Audio',
     totalRequests: 'Total Permintaan',
+    estimatedCost: 'Estimasi Biaya',
+    estimateNote: 'Estimasi berdasarkan tarif model standar',
   },
   trend: {
     title: 'Tren Token Harian',
@@ -37,6 +40,7 @@ export const idUsage = {
     totalTokens: 'Total Token',
     audioDuration: 'Durasi Audio',
     requests: 'Permintaan',
+    estCost: 'Est. Biaya',
     empty: 'Belum ada rincian penggunaan model.',
   },
   activity: {
@@ -49,6 +53,7 @@ export const idUsage = {
     tokens: 'Token (P / C)',
     audio: 'Audio',
     latency: 'Latensi',
+    estCost: 'Est. Biaya',
     untitledRecording: 'Aktivitas Workspace',
     empty: 'Belum ada aktivitas penggunaan AI pada periode ini.',
   },
