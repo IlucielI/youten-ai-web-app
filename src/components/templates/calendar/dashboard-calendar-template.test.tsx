@@ -579,4 +579,91 @@ describe('DashboardCalendarTemplate', () => {
       expect(linkRecordingMock).toHaveBeenCalledWith('evt-1', null);
     });
   });
+
+  it('auto-scrolls Week View to 08:00 (384px) on initial render and when returning from Month View', async () => {
+    vi.mocked(useCalendarStore).mockReturnValue({
+      connection: {
+        connected: true,
+        google_email: 'bayu@gmail.com',
+        is_auto_record_enabled: true,
+        lead_time_minutes: 2,
+        status: 'connected',
+      },
+      events: mockEvents,
+      totalEvents: 3,
+      isLoadingStatus: false,
+      isLoadingEvents: false,
+      isSyncing: false,
+      isUpdatingSettings: false,
+      error: null,
+      fetchStatus: fetchStatusMock,
+      fetchEvents: fetchEventsMock,
+      syncNow: syncNowMock,
+      toggleAutoRecord: toggleAutoRecordMock,
+      clearError: clearErrorMock,
+    } as never);
+
+    render(<DashboardCalendarTemplate />);
+
+    const scrollContainer = screen.getByTestId('calendar-week-scroll');
+    expect(scrollContainer.className).toContain('max-h-[520px]');
+    await waitFor(() => {
+      expect(scrollContainer.scrollTop).toBe(384);
+    });
+
+    // Simulate user scrolling manually while staying in Week View
+    scrollContainer.scrollTop = 100;
+    fireEvent.click(screen.getByTestId('calendar-next-btn'));
+    expect(screen.getByTestId('calendar-week-scroll').scrollTop).toBe(100);
+
+    // Switch to Month View and back to Week View -> should re-scroll to 08:00 (384px)
+    fireEvent.click(screen.getByTestId('view-month-btn'));
+    expect(screen.queryByTestId('calendar-week-scroll')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('view-week-btn'));
+    await waitFor(() => {
+      expect(screen.getByTestId('calendar-week-scroll').scrollTop).toBe(384);
+    });
+  });
+
+  it('applies muted background only to non-working hours (< 8 or >= 17) in Week View', () => {
+    vi.mocked(useCalendarStore).mockReturnValue({
+      connection: {
+        connected: true,
+        google_email: 'bayu@gmail.com',
+        is_auto_record_enabled: true,
+        lead_time_minutes: 2,
+        status: 'connected',
+      },
+      events: mockEvents,
+      totalEvents: 3,
+      isLoadingStatus: false,
+      isLoadingEvents: false,
+      isSyncing: false,
+      isUpdatingSettings: false,
+      error: null,
+      fetchStatus: fetchStatusMock,
+      fetchEvents: fetchEventsMock,
+      syncNow: syncNowMock,
+      toggleAutoRecord: toggleAutoRecordMock,
+      clearError: clearErrorMock,
+    } as never);
+
+    render(<DashboardCalendarTemplate />);
+
+    const now = new Date();
+    const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+    // Non-working hours: 07:00 and 17:00
+    expect(screen.getByTestId('week-time-gutter-7').className).toContain('bg-muted/25');
+    expect(screen.getByTestId(`week-hour-cell-${todayKey}-7`).className).toContain('bg-muted/25');
+    expect(screen.getByTestId('week-time-gutter-17').className).toContain('bg-muted/25');
+    expect(screen.getByTestId(`week-hour-cell-${todayKey}-17`).className).toContain('bg-muted/25');
+
+    // Working hours: 08:00 and 16:00
+    expect(screen.getByTestId('week-time-gutter-8').className).not.toContain('bg-muted/25');
+    expect(screen.getByTestId(`week-hour-cell-${todayKey}-8`).className).not.toContain('bg-muted/25');
+    expect(screen.getByTestId('week-time-gutter-16').className).not.toContain('bg-muted/25');
+    expect(screen.getByTestId(`week-hour-cell-${todayKey}-16`).className).not.toContain('bg-muted/25');
+  });
 });

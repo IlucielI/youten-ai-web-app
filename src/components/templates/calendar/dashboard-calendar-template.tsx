@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -51,7 +51,13 @@ import { toast } from 'sonner';
 type CalendarViewMode = 'week' | 'month';
 
 const HOUR_HEIGHT_PX = 48;
+const WORKING_HOUR_START = 8;
+const WORKING_HOUR_END = 17;
 const HOURS = Array.from({ length: 24 }, (_, idx) => idx);
+
+function isWorkingHour(hour: number): boolean {
+  return hour >= WORKING_HOUR_START && hour < WORKING_HOUR_END;
+}
 
 const PLATFORM_CAPABILITY_MAP: Partial<
   Record<CalendarEventDTO['meeting_platform'], keyof MeetingBotCapabilities>
@@ -292,6 +298,8 @@ export const DashboardCalendarTemplate: React.FC = () => {
   const [selectedRecordingId, setSelectedRecordingId] = useState('');
   const [recordingSearch, setRecordingSearch] = useState('');
   const [isLinkingRecording, setIsLinkingRecording] = useState(false);
+  const weekScrollRef = useRef<HTMLDivElement | null>(null);
+  const hasScrolledToWorkingHoursRef = useRef(false);
 
   useEffect(() => {
     if (!isInitialized) {
@@ -461,6 +469,23 @@ export const DashboardCalendarTemplate: React.FC = () => {
     });
   };
 
+  const isConnected = Boolean(connection?.connected);
+  const isInitialLoading =
+    (isLoadingStatus && connection === null) ||
+    (isConnected && isLoadingEvents && events.length === 0);
+
+  useEffect(() => {
+    if (viewMode !== 'week' || !isConnected) {
+      hasScrolledToWorkingHoursRef.current = false;
+      return;
+    }
+    if (isInitialLoading || hasScrolledToWorkingHoursRef.current || !weekScrollRef.current) {
+      return;
+    }
+    weekScrollRef.current.scrollTop = WORKING_HOUR_START * HOUR_HEIGHT_PX;
+    hasScrolledToWorkingHoursRef.current = true;
+  }, [viewMode, isInitialLoading, isConnected]);
+
   if (!isInitialized || authLoading || !user) {
     return (
       <div
@@ -476,11 +501,6 @@ export const DashboardCalendarTemplate: React.FC = () => {
       </div>
     );
   }
-
-  const isConnected = Boolean(connection?.connected);
-  const isInitialLoading =
-    (isLoadingStatus && connection === null) ||
-    (isConnected && isLoadingEvents && events.length === 0);
 
   const todayKey = toLocalDateKey(new Date());
   const weekDays = getWeekDays(currentDate);
@@ -728,7 +748,11 @@ export const DashboardCalendarTemplate: React.FC = () => {
                     </div>
 
                     {/* Scrollable Hourly Grid */}
-                    <div className="max-h-[620px] overflow-y-auto">
+                    <div
+                      ref={weekScrollRef}
+                      data-testid="calendar-week-scroll"
+                      className="max-h-[520px] overflow-y-auto"
+                    >
                       <div
                         className="grid grid-cols-[56px_repeat(7,minmax(0,1fr))] relative"
                         style={{ height: `${24 * HOUR_HEIGHT_PX}px` }}
@@ -738,10 +762,17 @@ export const DashboardCalendarTemplate: React.FC = () => {
                           {HOURS.map((hour) => (
                             <div
                               key={hour}
+                              data-testid={`week-time-gutter-${hour}`}
                               style={{ height: `${HOUR_HEIGHT_PX}px` }}
-                              className="pr-2 text-right text-[11px] text-muted-foreground relative -top-2 select-none"
+                              className={`pr-2 text-right text-[11px] text-muted-foreground select-none ${
+                                isWorkingHour(hour) ? '' : 'bg-muted/25'
+                              }`}
                             >
-                              {hour > 0 ? `${String(hour).padStart(2, '0')}:00` : ''}
+                              {hour > 0 ? (
+                                <span className="relative -top-2">
+                                  {`${String(hour).padStart(2, '0')}:00`}
+                                </span>
+                              ) : null}
                             </div>
                           ))}
                         </div>
@@ -765,8 +796,11 @@ export const DashboardCalendarTemplate: React.FC = () => {
                               {HOURS.map((hour) => (
                                 <div
                                   key={hour}
+                                  data-testid={`week-hour-cell-${dayKey}-${hour}`}
                                   style={{ height: `${HOUR_HEIGHT_PX}px` }}
-                                  className="border-b border-border/40"
+                                  className={`border-b border-border/40 ${
+                                    isWorkingHour(hour) ? '' : 'bg-muted/25'
+                                  }`}
                                 />
                               ))}
 
