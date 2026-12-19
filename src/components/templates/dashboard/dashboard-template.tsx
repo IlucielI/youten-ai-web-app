@@ -18,6 +18,7 @@ import {
   FolderOpen,
   Folder,
   BarChart3,
+  Calendar,
 } from 'lucide-react';
 import { SearchableSelect } from '@/components/molecules/searchable-select';
 import { Button } from '@/components/atoms/button';
@@ -158,7 +159,18 @@ export const DashboardTemplate: React.FC = () => {
               </div>
             </div>
 
-            {/* AI Usage, Ask AI & New Recording Primary CTAs */}
+            {/* Calendar, AI Usage, Ask AI & New Recording Primary CTAs */}
+            <Button
+              asChild
+              variant="outline"
+              size="lg"
+              className="rounded-xl font-bold gap-2 border-border hover:bg-muted shadow-xs"
+            >
+              <Link href="/dashboard/calendar" data-testid="dashboard-calendar-link">
+                <Calendar className="w-4 h-4 text-primary" />
+                <span>{t('dashboard.welcome.calendarLink')}</span>
+              </Link>
+            </Button>
             <Button
               asChild
               variant="outline"

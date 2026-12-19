@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import SettingsPage from './page';
 import * as apiClient from '@/lib/api-client';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { UserStatus } from '@/server/constants/recording.constant';
 import { useLocaleStore } from '@/stores/locale.store';
@@ -10,6 +10,7 @@ import { useLocaleStore } from '@/stores/locale.store';
 vi.mock('next/navigation', () => ({
   useRouter: vi.fn(),
   usePathname: () => '/settings',
+  useSearchParams: vi.fn(),
 }));
 
 vi.mock('sonner', () => ({
@@ -39,6 +40,9 @@ describe('SettingsPage', () => {
     (useRouter as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
       push: mockPush,
     });
+    (useSearchParams as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
+      new URLSearchParams()
+    );
   });
 
   afterEach(() => {
@@ -362,6 +366,80 @@ describe('SettingsPage', () => {
     await waitFor(() => {
       expect(apiFetchSpy).toHaveBeenCalledWith('/api/auth/logout', { method: 'POST' });
       expect(mockPush).toHaveBeenCalledWith('/login');
+    });
+  });
+
+  it('switches to Integrations tab and renders GoogleCalendarCard when clicked', async () => {
+    useLocaleStore.setState({ locale: 'en' });
+    vi.spyOn(apiClient, 'apiFetch').mockImplementation((url) => {
+      if (url === '/api/auth/me') {
+        return Promise.resolve({
+          status: 'SUCCESS',
+          code: 'SUCCESS',
+          message: 'OK',
+          data: mockUser,
+          timestamp: new Date().toISOString(),
+        });
+      }
+      if (url === '/api/integrations/google-calendar/status') {
+        return Promise.resolve({
+          status: 'SUCCESS',
+          code: 'SUCCESS',
+          message: 'OK',
+          data: { connected: false },
+          timestamp: new Date().toISOString(),
+        });
+      }
+      return Promise.resolve({
+        status: 'SUCCESS',
+        code: 'SUCCESS',
+        message: 'OK',
+        data: [],
+        timestamp: new Date().toISOString(),
+      });
+    });
+
+    render(<SettingsPage />);
+
+    const integrationsTab = await screen.findByTestId('tab-integrations');
+    expect(integrationsTab).toHaveTextContent('Integrations');
+    fireEvent.click(integrationsTab);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('integrations-tab-content')).toBeInTheDocument();
+      expect(screen.getByText('Google Calendar')).toBeInTheDocument();
+    });
+  });
+
+  it('deep-links directly to Integrations tab when ?tab=integrations is present', async () => {
+    (useSearchParams as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
+      new URLSearchParams('tab=integrations')
+    );
+
+    vi.spyOn(apiClient, 'apiFetch').mockImplementation((url) => {
+      if (url === '/api/auth/me') {
+        return Promise.resolve({
+          status: 'SUCCESS',
+          code: 'SUCCESS',
+          message: 'OK',
+          data: mockUser,
+          timestamp: new Date().toISOString(),
+        });
+      }
+      return Promise.resolve({
+        status: 'SUCCESS',
+        code: 'SUCCESS',
+        message: 'OK',
+        data: { connected: false },
+        timestamp: new Date().toISOString(),
+      });
+    });
+
+    render(<SettingsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('integrations-tab-content')).toBeInTheDocument();
+      expect(screen.getByText('Google Calendar')).toBeInTheDocument();
     });
   });
 });

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { apiFetch } from '@/lib/api-client';
 import { ApiResponse, BaseResponse } from '@/server/dtos/response.dto';
 import { UserProfileResponse, UserResponse } from '@/server/dtos/auth.dto';
@@ -8,10 +8,19 @@ import { useWorkspaceStore } from '@/stores/workspace.store';
 import { useTranslation } from '@/locales';
 import { toast } from 'sonner';
 
-export type SettingsTabKey = 'profile' | 'security' | 'workspaces';
+export type SettingsTab = 'profile' | 'workspaces' | 'integrations' | 'security';
+export type SettingsTabKey = SettingsTab;
+
+function parseSettingsTab(tabParam: string | null): SettingsTab {
+  if (tabParam === 'workspaces' || tabParam === 'integrations' || tabParam === 'security') {
+    return tabParam;
+  }
+  return 'profile';
+}
 
 export function useSettingsProfile() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { t, locale } = useTranslation();
 
   // Auth & Profile State
@@ -19,16 +28,13 @@ export function useSettingsProfile() {
   const [authLoading, setAuthLoading] = useState(true);
 
   // Tab State
-  const [activeTab, setActiveTab] = useState<SettingsTabKey>(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      const tabParam = params.get('tab');
-      if (tabParam === 'workspaces' || tabParam === 'security') {
-        return tabParam;
-      }
-    }
-    return 'profile';
-  });
+  const tabParam = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState<SettingsTab>(() => parseSettingsTab(tabParam));
+
+  useEffect(() => {
+    if (!tabParam) return;
+    setActiveTab(parseSettingsTab(tabParam));
+  }, [tabParam]);
 
   // Profile Form State
   const [fullName, setFullName] = useState('');

@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/atoms/dropdown-menu';
-import { Settings, LogOut, ChevronDown, LayoutDashboard, MessageSquarePlus, BarChart3 } from 'lucide-react';
+import { Settings, LogOut, ChevronDown, LayoutDashboard, MessageSquarePlus, BarChart3, Calendar } from 'lucide-react';
 import { useTranslation } from '@/locales';
 import { useUiStore } from '@/stores/ui.store';
 
@@ -55,9 +55,12 @@ export const UserNavDropdown: React.FC<UserNavDropdownProps> = ({
   const routerPathname = usePathname();
   const currentPath = pathnameProp ?? routerPathname ?? '';
 
+  const isCalendarActive =
+    currentPath === '/dashboard/calendar' || currentPath.startsWith('/dashboard/calendar/');
   const isUsageActive = currentPath === '/dashboard/usage' || currentPath.startsWith('/dashboard/usage/');
   const isDashboardActive =
-    currentPath === '/dashboard' || (currentPath.startsWith('/dashboard/') && !isUsageActive);
+    currentPath === '/dashboard' ||
+    (currentPath.startsWith('/dashboard/') && !isUsageActive && !isCalendarActive);
   const isSettingsActive = currentPath === '/settings' || currentPath.startsWith('/settings/');
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -157,6 +160,41 @@ export const UserNavDropdown: React.FC<UserNavDropdownProps> = ({
                   className="w-1.5 h-1.5 rounded-full bg-primary shrink-0"
                   aria-hidden="true"
                   data-testid="dashboard-active-indicator"
+                />
+              )}
+            </Link>
+          </DropdownMenuItem>
+        )}
+
+        {/* Calendar */}
+        {showDashboard && (
+          <DropdownMenuItem asChild className="cursor-pointer">
+            <Link
+              href="/dashboard/calendar"
+              aria-current={isCalendarActive ? 'page' : undefined}
+              data-active={isCalendarActive}
+              className={cn(
+                'flex items-center justify-between w-full px-2.5 py-2 text-xs rounded-md transition-colors',
+                isCalendarActive
+                  ? 'bg-primary/10 text-primary font-semibold'
+                  : 'text-foreground hover:text-primary hover:bg-muted font-medium'
+              )}
+              data-testid="calendar-nav-item"
+            >
+              <div className="flex items-center gap-2">
+                <Calendar
+                  className={cn(
+                    'w-4 h-4 transition-colors',
+                    isCalendarActive ? 'text-primary' : 'text-muted-foreground group-hover:text-primary'
+                  )}
+                />
+                <span>{t('navbar.userMenu.calendar')}</span>
+              </div>
+              {isCalendarActive && (
+                <span
+                  className="w-1.5 h-1.5 rounded-full bg-primary shrink-0"
+                  aria-hidden="true"
+                  data-testid="calendar-active-indicator"
                 />
               )}
             </Link>

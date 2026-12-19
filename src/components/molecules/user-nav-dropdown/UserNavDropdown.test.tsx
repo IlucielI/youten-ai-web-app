@@ -205,4 +205,37 @@ describe('UserNavDropdown', () => {
     expect(dashboardLink).not.toHaveAttribute('aria-current');
     expect(screen.queryByTestId('dashboard-active-indicator')).not.toBeInTheDocument();
   });
+
+  it('renders Calendar link in EN/ID and marks it active when on /dashboard/calendar', () => {
+    const { rerender } = render(
+      <UserNavDropdown
+        open={true}
+        pathname="/dashboard/calendar"
+        user={{ full_name: 'Bayu', email: 'bayu@youten.ai' }}
+      />
+    );
+
+    const calendarLink = screen.getByTestId('calendar-nav-item');
+    const dashboardLink = screen.getByTestId('dashboard-nav-item');
+
+    expect(calendarLink).toHaveAttribute('href', '/dashboard/calendar');
+    expect(calendarLink).toHaveAttribute('data-active', 'true');
+    expect(calendarLink).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('calendar-active-indicator')).toBeInTheDocument();
+    expect(screen.getByText('Calendar')).toBeInTheDocument();
+
+    expect(dashboardLink).toHaveAttribute('data-active', 'false');
+    expect(dashboardLink).not.toHaveAttribute('aria-current');
+    expect(screen.queryByTestId('dashboard-active-indicator')).not.toBeInTheDocument();
+
+    useLocaleStore.setState({ locale: 'id' });
+    rerender(
+      <UserNavDropdown
+        open={true}
+        pathname="/dashboard/calendar"
+        user={{ full_name: 'Bayu', email: 'bayu@youten.ai' }}
+      />
+    );
+    expect(screen.getByText('Kalender')).toBeInTheDocument();
+  });
 });
