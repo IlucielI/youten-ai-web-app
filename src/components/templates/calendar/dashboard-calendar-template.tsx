@@ -18,6 +18,9 @@ import {
   ChevronLeft,
   ChevronRight,
   FileText,
+  Mic,
+  Search,
+  Unlink,
 } from 'lucide-react';
 import { Navbar } from '@/components/organisms/navbar';
 import { Footer } from '@/components/organisms/footer';
@@ -38,8 +41,11 @@ import { useAuthStore } from '@/stores/auth.store';
 import { useCalendarStore } from '@/stores/calendar.store';
 import { useMeetingBotStore } from '@/stores/meeting-bot.store';
 import { useTranslation } from '@/locales';
+import { apiFetch } from '@/lib/api-client';
 import type { CalendarEventDTO } from '@/server/dtos/calendar.dto';
 import type { MeetingBotCapabilities } from '@/server/dtos/meeting-bot.dto';
+import type { RecordingListItemDTO, RecordingListResponse } from '@/server/dtos/recording.dto';
+import type { ApiResponse } from '@/server/dtos/response.dto';
 import { toast } from 'sonner';
 
 type CalendarViewMode = 'week' | 'month';
@@ -272,6 +278,7 @@ export const DashboardCalendarTemplate: React.FC = () => {
     fetchEvents,
     syncNow,
     toggleAutoRecord,
+    linkRecording,
     clearError,
   } = useCalendarStore();
   const { capabilities, fetchCapabilities } = useMeetingBotStore();
@@ -279,6 +286,12 @@ export const DashboardCalendarTemplate: React.FC = () => {
   const [viewMode, setViewMode] = useState<CalendarViewMode>('week');
   const [currentDate, setCurrentDate] = useState<Date>(() => new Date());
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [recordings, setRecordings] = useState<RecordingListItemDTO[]>([]);
+  const [isLoadingRecordings, setIsLoadingRecordings] = useState(false);
+  const [hasLoadedRecordings, setHasLoadedRecordings] = useState(false);
+  const [selectedRecordingId, setSelectedRecordingId] = useState('');
+  const [recordingSearch, setRecordingSearch] = useState('');
+  const [isLinkingRecording, setIsLinkingRecording] = useState(false);
 
   useEffect(() => {
     if (!isInitialized) {
@@ -331,6 +344,50 @@ export const DashboardCalendarTemplate: React.FC = () => {
     [events, selectedEventId]
   );
 
+  useEffect(() => {
+    setSelectedRecordingId('');
+    setRecordingSearch('');
+  }, [selectedEventId]);
+
+  useEffect(() => {
+    if (!selectedEvent || selectedEvent.recording_id || hasLoadedRecordings) return;
+
+    let cancelled = false;
+    const loadRecordings = async () => {
+      setIsLoadingRecordings(true);
+      try {
+        const res = await apiFetch<ApiResponse<RecordingListResponse>>('/api/recordings?limit=50');
+        if (!cancelled) {
+          setRecordings(res.data?.items ?? []);
+          setHasLoadedRecordings(true);
+        }
+      } catch {
+        if (!cancelled) {
+          setRecordings([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoadingRecordings(false);
+        }
+      }
+    };
+
+    void loadRecordings();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedEvent, hasLoadedRecordings]);
+
+  const filteredRecordings = useMemo(() => {
+    const query = recordingSearch.trim().toLowerCase();
+    if (!query) return recordings;
+    return recordings.filter(
+      (rec) =>
+        rec.title.toLowerCase().includes(query) ||
+        rec.original_filename.toLowerCase().includes(query)
+    );
+  }, [recordings, recordingSearch]);
+
   const handleLogout = async () => {
     await logout();
     router.replace('/login');
@@ -338,10 +395,43 @@ export const DashboardCalendarTemplate: React.FC = () => {
 
   const handleSyncNow = async () => {
     try {
-      await syncNow();
+      await syncNow({
+        start_date: rangeStartIso,
+        end_date: rangeEndIso,
+        limit: 100,
+      });
       toast.success(t('calendar.toast.syncSuccess'));
     } catch {
       toast.error(t('calendar.toast.syncError'));
+    }
+  };
+
+  const handleLinkRecording = async () => {
+    if (!selectedEvent || !selectedRecordingId) return;
+    const target = recordings.find((rec) => rec.id === selectedRecordingId);
+    setIsLinkingRecording(true);
+    try {
+      const ok = await linkRecording(
+        selectedEvent.id,
+        selectedRecordingId,
+        target?.title || target?.original_filename
+      );
+      if (ok) {
+        setSelectedRecordingId('');
+        setRecordingSearch('');
+      }
+    } finally {
+      setIsLinkingRecording(false);
+    }
+  };
+
+  const handleUnlinkRecording = async () => {
+    if (!selectedEvent) return;
+    setIsLinkingRecording(true);
+    try {
+      await linkRecording(selectedEvent.id, null);
+    } finally {
+      setIsLinkingRecording(false);
     }
   };
 
@@ -922,9 +1012,9 @@ export const DashboardCalendarTemplate: React.FC = () => {
                 })()}
               </div>
 
-              {/* Linked Recording Card */}
-              {selectedEvent.recording_id && (
-                <div className="rounded-lg border border-primary/20 bg-primary/5 p-3.5 flex items-center justify-between gap-3">
+              {/* Linked Recording Card or Picker */}
+              {selectedEvent.recording_id ? (
+                <div className="rounded-lg border border-primary/20 bg-primary/5 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className="w-8 h-8 rounded-md bg-primary/10 text-primary flex items-center justify-center shrink-0">
                       <FileText className="w-4 h-4" />
@@ -933,12 +1023,101 @@ export const DashboardCalendarTemplate: React.FC = () => {
                       {selectedEvent.recording_title || t('calendar.modal.linkedRecordingFallback')}
                     </div>
                   </div>
-                  <Button variant="default" size="sm" asChild className="shrink-0 text-xs">
-                    <Link
-                      href={`/recordings/${selectedEvent.recording_id}`}
-                      data-testid="open-transcript-link"
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button variant="default" size="sm" asChild className="text-xs">
+                      <Link
+                        href={`/recordings/${selectedEvent.recording_id}`}
+                        data-testid="open-transcript-link"
+                      >
+                        {t('calendar.modal.openTranscript')}
+                      </Link>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isLinkingRecording}
+                      onClick={handleUnlinkRecording}
+                      data-testid="unlink-recording-btn"
+                      className="gap-1 text-xs"
                     >
-                      {t('calendar.modal.openTranscript')}
+                      <Unlink className="w-3.5 h-3.5" />
+                      <span>
+                        {isLinkingRecording
+                          ? t('calendar.modal.unlinking')
+                          : t('calendar.modal.unlinkRecording')}
+                      </span>
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3 pt-2 border-t border-border/70">
+                  <div className="text-xs font-semibold text-foreground">
+                    {t('calendar.modal.linkExistingTitle')}
+                  </div>
+
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={recordingSearch}
+                      onChange={(e) => setRecordingSearch(e.target.value)}
+                      placeholder={t('calendar.modal.searchRecordingsPlaceholder')}
+                      data-testid="recording-search-input"
+                      className="w-full h-8 pl-8 pr-3 rounded-md border border-border bg-background text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    />
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <select
+                      value={selectedRecordingId}
+                      onChange={(e) => setSelectedRecordingId(e.target.value)}
+                      disabled={isLoadingRecordings || filteredRecordings.length === 0}
+                      data-testid="recording-select"
+                      aria-label={t('calendar.modal.linkExistingTitle')}
+                      className="flex-1 h-8 px-2.5 rounded-md border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-60"
+                    >
+                      <option value="">
+                        {isLoadingRecordings
+                          ? t('calendar.modal.loadingRecordings')
+                          : filteredRecordings.length === 0
+                            ? t('calendar.modal.noRecordingsFound')
+                            : t('calendar.modal.selectRecordingPlaceholder')}
+                      </option>
+                      {filteredRecordings.map((rec) => (
+                        <option key={rec.id} value={rec.id}>
+                          {rec.title || rec.original_filename}
+                        </option>
+                      ))}
+                    </select>
+
+                    <Button
+                      type="button"
+                      variant="default"
+                      size="sm"
+                      disabled={!selectedRecordingId || isLinkingRecording || isLoadingRecordings}
+                      onClick={handleLinkRecording}
+                      data-testid="link-recording-confirm-btn"
+                      className="shrink-0 text-xs"
+                    >
+                      {isLinkingRecording
+                        ? t('calendar.modal.linking')
+                        : t('calendar.modal.linkRecordingBtn')}
+                    </Button>
+                  </div>
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    asChild
+                    className="w-full gap-1.5 text-xs font-semibold"
+                  >
+                    <Link
+                      href={`/dashboard?title=${encodeURIComponent(selectedEvent.title)}`}
+                      data-testid="record-for-meeting-btn"
+                    >
+                      <Mic className="w-3.5 h-3.5" />
+                      <span>{t('calendar.modal.recordForMeeting')}</span>
                     </Link>
                   </Button>
                 </div>

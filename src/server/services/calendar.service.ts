@@ -9,6 +9,7 @@ import {
   GoogleCalendarConnectionResponse,
   UpdateCalendarSettingsRequest,
   ToggleEventAutoRecordRequest,
+  LinkEventRecordingRequest,
   CalendarEventsListResponse,
   ListCalendarEventsQuery,
 } from '../dtos/calendar.dto';
@@ -51,6 +52,10 @@ export class CalendarService implements ICalendarService {
 
   async toggleEventAutoRecord(eventId: string, payload: ToggleEventAutoRecordRequest): Promise<BaseResponse> {
     return this.calendarRepo.toggleEventAutoRecord(eventId, payload);
+  }
+
+  async linkEventRecording(eventId: string, payload: LinkEventRecordingRequest): Promise<BaseResponse> {
+    return this.calendarRepo.linkEventRecording(eventId, payload);
   }
 }
 
