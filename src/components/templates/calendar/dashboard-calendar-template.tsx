@@ -42,7 +42,7 @@ import { useCalendarStore } from '@/stores/calendar.store';
 import { useMeetingBotStore } from '@/stores/meeting-bot.store';
 import { useTranslation } from '@/locales';
 import { apiFetch } from '@/lib/api-client';
-import type { CalendarEventDTO } from '@/server/dtos/calendar.dto';
+import type { CalendarEventDTO, CalendarEventRecordingDTO } from '@/server/dtos/calendar.dto';
 import type { MeetingBotCapabilities } from '@/server/dtos/meeting-bot.dto';
 import type { RecordingListItemDTO, RecordingListResponse } from '@/server/dtos/recording.dto';
 import type { ApiResponse } from '@/server/dtos/response.dto';
@@ -221,6 +221,32 @@ function getAutoRecordCapabilityStatus(
   };
 }
 
+function getLinkedRecordings(
+  event: CalendarEventDTO,
+  fallbackTitle: string
+): CalendarEventRecordingDTO[] {
+  if (event.recordings && event.recordings.length > 0) {
+    return event.recordings;
+  }
+  if (event.recording_id) {
+    return [
+      {
+        id: event.recording_id,
+        title: event.recording_title || fallbackTitle,
+      },
+    ];
+  }
+  return [];
+}
+
+function formatRecordingDuration(seconds?: number): string | null {
+  if (typeof seconds !== 'number' || seconds <= 0) return null;
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  if (mins === 0) return `${secs}s`;
+  return `${mins}m ${String(secs).padStart(2, '0')}s`;
+}
+
 interface PositionedEvent {
   event: CalendarEventDTO;
   topPx: number;
@@ -284,7 +310,8 @@ export const DashboardCalendarTemplate: React.FC = () => {
     fetchEvents,
     syncNow,
     toggleAutoRecord,
-    linkRecording,
+    addEventRecording,
+    removeEventRecording,
     clearError,
   } = useCalendarStore();
   const { capabilities, fetchCapabilities } = useMeetingBotStore();
@@ -297,7 +324,8 @@ export const DashboardCalendarTemplate: React.FC = () => {
   const [hasLoadedRecordings, setHasLoadedRecordings] = useState(false);
   const [selectedRecordingId, setSelectedRecordingId] = useState('');
   const [recordingSearch, setRecordingSearch] = useState('');
-  const [isLinkingRecording, setIsLinkingRecording] = useState(false);
+  const [isAddingRecording, setIsAddingRecording] = useState(false);
+  const [unlinkingRecordingId, setUnlinkingRecordingId] = useState<string | null>(null);
   const weekScrollRef = useRef<HTMLDivElement | null>(null);
   const hasScrolledToWorkingHoursRef = useRef(false);
 
@@ -358,7 +386,7 @@ export const DashboardCalendarTemplate: React.FC = () => {
   }, [selectedEventId]);
 
   useEffect(() => {
-    if (!selectedEvent || selectedEvent.recording_id || hasLoadedRecordings) return;
+    if (!selectedEvent || hasLoadedRecordings) return;
 
     let cancelled = false;
     const loadRecordings = async () => {
@@ -386,15 +414,26 @@ export const DashboardCalendarTemplate: React.FC = () => {
     };
   }, [selectedEvent, hasLoadedRecordings]);
 
+  const selectedLinkedRecordings = useMemo(
+    () =>
+      selectedEvent
+        ? getLinkedRecordings(selectedEvent, t('calendar.modal.linkedRecordingFallback'))
+        : [],
+    [selectedEvent, t]
+  );
+
   const filteredRecordings = useMemo(() => {
+    const alreadyLinkedIds = new Set(selectedLinkedRecordings.map((rec) => rec.id));
     const query = recordingSearch.trim().toLowerCase();
-    if (!query) return recordings;
-    return recordings.filter(
-      (rec) =>
+    return recordings.filter((rec) => {
+      if (alreadyLinkedIds.has(rec.id)) return false;
+      if (!query) return true;
+      return (
         rec.title.toLowerCase().includes(query) ||
         rec.original_filename.toLowerCase().includes(query)
-    );
-  }, [recordings, recordingSearch]);
+      );
+    });
+  }, [recordings, selectedLinkedRecordings, recordingSearch]);
 
   const handleLogout = async () => {
     await logout();
@@ -414,32 +453,45 @@ export const DashboardCalendarTemplate: React.FC = () => {
     }
   };
 
-  const handleLinkRecording = async () => {
+  const handleAddRecording = async () => {
     if (!selectedEvent || !selectedRecordingId) return;
     const target = recordings.find((rec) => rec.id === selectedRecordingId);
-    setIsLinkingRecording(true);
+    setIsAddingRecording(true);
     try {
-      const ok = await linkRecording(
-        selectedEvent.id,
-        selectedRecordingId,
-        target?.title || target?.original_filename
-      );
+      const ok = await addEventRecording(selectedEvent.id, {
+        id: selectedRecordingId,
+        title:
+          target?.title ||
+          target?.original_filename ||
+          t('calendar.modal.linkedRecordingFallback'),
+        status: target?.status,
+        duration_seconds: target?.duration_seconds,
+        created_at: target?.created_at,
+      });
       if (ok) {
+        toast.success(t('calendar.toast.linkSuccess'));
         setSelectedRecordingId('');
         setRecordingSearch('');
+      } else {
+        toast.error(t('calendar.toast.linkError'));
       }
     } finally {
-      setIsLinkingRecording(false);
+      setIsAddingRecording(false);
     }
   };
 
-  const handleUnlinkRecording = async () => {
+  const handleUnlinkRecording = async (recordingId: string) => {
     if (!selectedEvent) return;
-    setIsLinkingRecording(true);
+    setUnlinkingRecordingId(recordingId);
     try {
-      await linkRecording(selectedEvent.id, null);
+      const ok = await removeEventRecording(selectedEvent.id, recordingId);
+      if (ok) {
+        toast.success(t('calendar.toast.unlinkSuccess'));
+      } else {
+        toast.error(t('calendar.toast.unlinkError'));
+      }
     } finally {
-      setIsLinkingRecording(false);
+      setUnlinkingRecordingId(null);
     }
   };
 
@@ -810,6 +862,10 @@ export const DashboardCalendarTemplate: React.FC = () => {
                                 const leftPct = columnIndex * widthPct;
                                 const blockStyle =
                                   PLATFORM_EVENT_BLOCK_CLASSES[event.meeting_platform];
+                                const linkedRecordings = getLinkedRecordings(
+                                  event,
+                                  t('calendar.modal.linkedRecordingFallback')
+                                );
 
                                 return (
                                   <button
@@ -836,8 +892,25 @@ export const DashboardCalendarTemplate: React.FC = () => {
                                         />
                                       )}
                                     </div>
-                                    <div className="text-[10px] opacity-80 truncate">
-                                      {formatShortTime(event.start_time, locale)}
+                                    <div className="flex items-center justify-between gap-1 text-[10px] opacity-80">
+                                      <span className="truncate">
+                                        {formatShortTime(event.start_time, locale)}
+                                      </span>
+                                      {linkedRecordings.length > 0 && (
+                                        <span
+                                          data-testid={`event-recordings-badge-${event.id}`}
+                                          className="inline-flex items-center gap-0.5 rounded bg-background/70 px-1 text-[9px] font-semibold text-foreground shrink-0"
+                                        >
+                                          <FileText className="w-2.5 h-2.5" />
+                                          <span>
+                                            {linkedRecordings.length === 1
+                                              ? t('calendar.event.recordingSingular', { count: 1 })
+                                              : t('calendar.event.recordingsCount', {
+                                                  count: linkedRecordings.length,
+                                                })}
+                                          </span>
+                                        </span>
+                                      )}
                                     </div>
                                   </button>
                                 );
@@ -903,18 +976,39 @@ export const DashboardCalendarTemplate: React.FC = () => {
                         <div className="space-y-1 overflow-y-auto max-h-[84px]">
                           {dayEvents.map((event) => {
                             const chipStyle = PLATFORM_EVENT_BLOCK_CLASSES[event.meeting_platform];
+                            const linkedRecordings = getLinkedRecordings(
+                              event,
+                              t('calendar.modal.linkedRecordingFallback')
+                            );
                             return (
                               <button
                                 key={event.id}
                                 type="button"
                                 onClick={() => setSelectedEventId(event.id)}
                                 data-testid={`calendar-event-${event.id}`}
-                                className={`w-full rounded px-1.5 py-0.5 text-left border-l-2 text-[11px] font-medium truncate transition-colors cursor-pointer ${chipStyle}`}
+                                className={`w-full rounded px-1.5 py-0.5 text-left border-l-2 text-[11px] font-medium flex items-center justify-between gap-1 transition-colors cursor-pointer ${chipStyle}`}
                               >
-                                <span className="opacity-75 mr-1">
-                                  {formatShortTime(event.start_time, locale)}
+                                <span className="truncate">
+                                  <span className="opacity-75 mr-1">
+                                    {formatShortTime(event.start_time, locale)}
+                                  </span>
+                                  <span>{event.title}</span>
                                 </span>
-                                <span>{event.title}</span>
+                                {linkedRecordings.length > 0 && (
+                                  <span
+                                    data-testid={`event-recordings-badge-${event.id}`}
+                                    className="inline-flex items-center gap-0.5 rounded bg-background/70 px-1 text-[9px] font-semibold text-foreground shrink-0"
+                                  >
+                                    <FileText className="w-2.5 h-2.5" />
+                                    <span>
+                                      {linkedRecordings.length === 1
+                                        ? t('calendar.event.recordingSingular', { count: 1 })
+                                        : t('calendar.event.recordingsCount', {
+                                            count: linkedRecordings.length,
+                                          })}
+                                    </span>
+                                  </span>
+                                )}
                               </button>
                             );
                           })}
@@ -1046,116 +1140,150 @@ export const DashboardCalendarTemplate: React.FC = () => {
                 })()}
               </div>
 
-              {/* Linked Recording Card or Picker */}
-              {selectedEvent.recording_id ? (
-                <div className="rounded-lg border border-primary/20 bg-primary/5 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-md bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                      <FileText className="w-4 h-4" />
-                    </div>
-                    <div className="text-xs font-semibold text-foreground truncate">
-                      {selectedEvent.recording_title || t('calendar.modal.linkedRecordingFallback')}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <Button variant="default" size="sm" asChild className="text-xs">
-                      <Link
-                        href={`/recordings/${selectedEvent.recording_id}`}
-                        data-testid="open-transcript-link"
-                      >
-                        {t('calendar.modal.openTranscript')}
-                      </Link>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={isLinkingRecording}
-                      onClick={handleUnlinkRecording}
-                      data-testid="unlink-recording-btn"
-                      className="gap-1 text-xs"
-                    >
-                      <Unlink className="w-3.5 h-3.5" />
-                      <span>
-                        {isLinkingRecording
-                          ? t('calendar.modal.unlinking')
-                          : t('calendar.modal.unlinkRecording')}
-                      </span>
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-3 pt-2 border-t border-border/70">
+              {/* Linked Recordings List */}
+              {selectedLinkedRecordings.length > 0 && (
+                <div className="space-y-2 pt-2 border-t border-border/70">
                   <div className="text-xs font-semibold text-foreground">
-                    {t('calendar.modal.linkExistingTitle')}
+                    {t('calendar.modal.linkedRecordingsTitle')} ({selectedLinkedRecordings.length})
                   </div>
+                  <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                    {selectedLinkedRecordings.map((rec) => {
+                      const durationLabel = formatRecordingDuration(rec.duration_seconds);
+                      const isUnlinkingThis = unlinkingRecordingId === rec.id;
 
-                  <div className="relative">
-                    <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="text"
-                      value={recordingSearch}
-                      onChange={(e) => setRecordingSearch(e.target.value)}
-                      placeholder={t('calendar.modal.searchRecordingsPlaceholder')}
-                      data-testid="recording-search-input"
-                      className="w-full h-8 pl-8 pr-3 rounded-md border border-border bg-background text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
-                    />
+                      return (
+                        <div
+                          key={rec.id}
+                          data-testid={`linked-recording-item-${rec.id}`}
+                          className="rounded-lg border border-primary/20 bg-primary/5 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-8 h-8 rounded-md bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                              <FileText className="w-4 h-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold text-foreground truncate">
+                                {rec.title || t('calendar.modal.linkedRecordingFallback')}
+                              </div>
+                              {(durationLabel || rec.status) && (
+                                <div className="flex items-center gap-2 text-[11px] text-muted-foreground mt-0.5">
+                                  {durationLabel && <span>{durationLabel}</span>}
+                                  {rec.status && (
+                                    <Badge
+                                      variant="secondary"
+                                      className="text-[10px] px-1.5 py-0 font-medium capitalize"
+                                    >
+                                      {rec.status}
+                                    </Badge>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <Button variant="default" size="sm" asChild className="text-xs">
+                              <Link
+                                href={`/recordings/${rec.id}`}
+                                data-testid={`open-transcript-link-${rec.id}`}
+                              >
+                                {t('calendar.modal.openTranscript')}
+                              </Link>
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={isUnlinkingThis}
+                              onClick={() => handleUnlinkRecording(rec.id)}
+                              data-testid={`unlink-recording-btn-${rec.id}`}
+                              className="gap-1 text-xs"
+                            >
+                              <Unlink className="w-3.5 h-3.5" />
+                              <span>
+                                {isUnlinkingThis
+                                  ? t('calendar.modal.unlinking')
+                                  : t('calendar.modal.unlinkRecording')}
+                              </span>
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <select
-                      value={selectedRecordingId}
-                      onChange={(e) => setSelectedRecordingId(e.target.value)}
-                      disabled={isLoadingRecordings || filteredRecordings.length === 0}
-                      data-testid="recording-select"
-                      aria-label={t('calendar.modal.linkExistingTitle')}
-                      className="flex-1 h-8 px-2.5 rounded-md border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-60"
-                    >
-                      <option value="">
-                        {isLoadingRecordings
-                          ? t('calendar.modal.loadingRecordings')
-                          : filteredRecordings.length === 0
-                            ? t('calendar.modal.noRecordingsFound')
-                            : t('calendar.modal.selectRecordingPlaceholder')}
-                      </option>
-                      {filteredRecordings.map((rec) => (
-                        <option key={rec.id} value={rec.id}>
-                          {rec.title || rec.original_filename}
-                        </option>
-                      ))}
-                    </select>
-
-                    <Button
-                      type="button"
-                      variant="default"
-                      size="sm"
-                      disabled={!selectedRecordingId || isLinkingRecording || isLoadingRecordings}
-                      onClick={handleLinkRecording}
-                      data-testid="link-recording-confirm-btn"
-                      className="shrink-0 text-xs"
-                    >
-                      {isLinkingRecording
-                        ? t('calendar.modal.linking')
-                        : t('calendar.modal.linkRecordingBtn')}
-                    </Button>
-                  </div>
-
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    asChild
-                    className="w-full gap-1.5 text-xs font-semibold"
-                  >
-                    <Link
-                      href={`/dashboard?title=${encodeURIComponent(selectedEvent.title)}`}
-                      data-testid="record-for-meeting-btn"
-                    >
-                      <Mic className="w-3.5 h-3.5" />
-                      <span>{t('calendar.modal.recordForMeeting')}</span>
-                    </Link>
-                  </Button>
                 </div>
               )}
+
+              {/* Add Recording Picker & Record CTA (Always Available) */}
+              <div className="space-y-3 pt-2 border-t border-border/70">
+                <div className="text-xs font-semibold text-foreground">
+                  {t('calendar.modal.addRecording')}
+                </div>
+
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={recordingSearch}
+                    onChange={(e) => setRecordingSearch(e.target.value)}
+                    placeholder={t('calendar.modal.searchRecordingsPlaceholder')}
+                    data-testid="recording-search-input"
+                    className="w-full h-8 pl-8 pr-3 rounded-md border border-border bg-background text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  />
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <select
+                    value={selectedRecordingId}
+                    onChange={(e) => setSelectedRecordingId(e.target.value)}
+                    disabled={isLoadingRecordings || filteredRecordings.length === 0}
+                    data-testid="recording-select"
+                    aria-label={t('calendar.modal.addRecording')}
+                    className="flex-1 h-8 px-2.5 rounded-md border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-60"
+                  >
+                    <option value="">
+                      {isLoadingRecordings
+                        ? t('calendar.modal.loadingRecordings')
+                        : filteredRecordings.length === 0
+                          ? t('calendar.modal.noRecordingsFound')
+                          : t('calendar.modal.selectRecordingPlaceholder')}
+                    </option>
+                    {filteredRecordings.map((rec) => (
+                      <option key={rec.id} value={rec.id}>
+                        {rec.title || rec.original_filename}
+                      </option>
+                    ))}
+                  </select>
+
+                  <Button
+                    type="button"
+                    variant="default"
+                    size="sm"
+                    disabled={!selectedRecordingId || isAddingRecording || isLoadingRecordings}
+                    onClick={handleAddRecording}
+                    data-testid="link-recording-confirm-btn"
+                    className="shrink-0 text-xs"
+                  >
+                    {isAddingRecording
+                      ? t('calendar.modal.linking')
+                      : t('calendar.modal.linkRecordingBtn')}
+                  </Button>
+                </div>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  asChild
+                  className="w-full gap-1.5 text-xs font-semibold"
+                >
+                  <Link
+                    href={`/dashboard?title=${encodeURIComponent(selectedEvent.title)}`}
+                    data-testid="record-for-meeting-btn"
+                  >
+                    <Mic className="w-3.5 h-3.5" />
+                    <span>{t('calendar.modal.recordForMeeting')}</span>
+                  </Link>
+                </Button>
+              </div>
             </div>
           </DialogContent>
         )}

@@ -31,6 +31,8 @@ export const idCalendar = {
     comingSoonHint: 'Bot perekam otomatis untuk platform ini sedang dalam pengembangan.',
     attendeesCount: '{count} peserta',
     organizer: 'Penyelenggara: {email}',
+    recordingSingular: '{count} rekaman',
+    recordingsCount: '{count} rekaman',
     platform: {
       google_meet: 'Google Meet',
       zoom: 'Zoom',
@@ -48,10 +50,12 @@ export const idCalendar = {
   },
   modal: {
     description: 'Deskripsi',
+    linkedRecordingsTitle: 'Rekaman Terhubung',
     linkedRecordingFallback: 'Rekaman Terhubung',
     openTranscript: 'Buka Transkrip & Ringkasan',
     unlinkRecording: 'Lepaskan',
     unlinking: 'Melepaskan...',
+    addRecording: 'Tambah Rekaman',
     linkExistingTitle: 'Tautkan Rekaman yang Ada',
     searchRecordingsPlaceholder: 'Cari rekaman...',
     selectRecordingPlaceholder: 'Pilih rekaman...',
@@ -73,5 +77,9 @@ export const idCalendar = {
     autoRecordEnabled: 'Rekam otomatis diaktifkan.',
     autoRecordDisabled: 'Rekam otomatis dinonaktifkan.',
     autoRecordError: 'Gagal memperbarui rekam otomatis.',
+    linkSuccess: 'Rekaman berhasil ditautkan ke jadwal rapat.',
+    linkError: 'Gagal menautkan rekaman ke jadwal rapat.',
+    unlinkSuccess: 'Rekaman berhasil dilepaskan dari jadwal rapat.',
+    unlinkError: 'Gagal melepaskan rekaman dari jadwal rapat.',
   },
 };

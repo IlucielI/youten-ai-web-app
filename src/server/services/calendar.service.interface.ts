@@ -5,6 +5,7 @@ import {
   UpdateCalendarSettingsRequest,
   ToggleEventAutoRecordRequest,
   LinkEventRecordingRequest,
+  AddEventRecordingRequest,
   CalendarEventsListResponse,
   ListCalendarEventsQuery,
 } from '../dtos/calendar.dto';
@@ -20,5 +21,7 @@ export interface ICalendarService {
   listEvents(query: ListCalendarEventsQuery): Promise<ApiResponse<CalendarEventsListResponse>>;
   toggleEventAutoRecord(eventId: string, payload: ToggleEventAutoRecordRequest): Promise<BaseResponse>;
   linkEventRecording(eventId: string, payload: LinkEventRecordingRequest): Promise<BaseResponse>;
+  addEventRecording(eventId: string, payload: AddEventRecordingRequest): Promise<BaseResponse>;
+  removeEventRecording(eventId: string, recordingId: string): Promise<BaseResponse>;
 }
 

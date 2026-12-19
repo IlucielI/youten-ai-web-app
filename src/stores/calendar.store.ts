@@ -6,6 +6,7 @@ import type {
   GoogleCalendarConnectionResponse,
   GoogleCalendarAuthURLResponse,
   CalendarEventDTO,
+  CalendarEventRecordingDTO,
   CalendarEventsListResponse,
   ListCalendarEventsQuery,
 } from '@/server/dtos/calendar.dto';
@@ -32,10 +33,22 @@ export interface CalendarActions {
   fetchEvents: (query?: ListCalendarEventsQuery) => Promise<void>;
   toggleAutoRecord: (eventId: string, enabled: boolean) => Promise<void>;
   linkRecording: (eventId: string, recordingId: string | null, recordingTitle?: string) => Promise<boolean>;
+  addEventRecording: (eventId: string, recording: CalendarEventRecordingDTO) => Promise<boolean>;
+  removeEventRecording: (eventId: string, recordingId: string) => Promise<boolean>;
   clearError: () => void;
 }
 
 export type CalendarStore = CalendarState & CalendarActions;
+
+function resolveEventRecordings(evt: CalendarEventDTO): CalendarEventRecordingDTO[] {
+  if (evt.recordings && evt.recordings.length > 0) {
+    return evt.recordings;
+  }
+  if (evt.recording_id) {
+    return [{ id: evt.recording_id, title: evt.recording_title ?? '' }];
+  }
+  return [];
+}
 
 const initialState: CalendarState = {
   connection: null,
@@ -274,6 +287,75 @@ export const useCalendarStore = create<CalendarStore>()(
           const msg = err instanceof Error ? err.message : 'Failed to update linked recording';
           set({ error: msg }, false, 'calendar/linkRecording/error');
           toast.error(msg);
+          return false;
+        }
+      },
+
+      addEventRecording: async (
+        eventId: string,
+        recording: CalendarEventRecordingDTO
+      ): Promise<boolean> => {
+        try {
+          await apiFetch<BaseResponse>(`/api/calendar/events/${eventId}/recordings`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ recording_id: recording.id }),
+          });
+
+          set(
+            {
+              events: get().events.map((evt) => {
+                if (evt.id !== eventId) return evt;
+                const existing = resolveEventRecordings(evt);
+                const alreadyExists = existing.some((r) => r.id === recording.id);
+                const nextRecordings = alreadyExists ? existing : [...existing, recording];
+                return {
+                  ...evt,
+                  recordings: nextRecordings,
+                  recording_id: nextRecordings[0]?.id,
+                  recording_title: nextRecordings[0]?.title,
+                };
+              }),
+            },
+            false,
+            'calendar/addEventRecording/success'
+          );
+          return true;
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : 'Failed to link recording to calendar event';
+          set({ error: msg }, false, 'calendar/addEventRecording/error');
+          return false;
+        }
+      },
+
+      removeEventRecording: async (eventId: string, recordingId: string): Promise<boolean> => {
+        try {
+          await apiFetch<BaseResponse>(`/api/calendar/events/${eventId}/recordings/${recordingId}`, {
+            method: 'DELETE',
+          });
+
+          set(
+            {
+              events: get().events.map((evt) => {
+                if (evt.id !== eventId) return evt;
+                const nextRecordings = resolveEventRecordings(evt).filter(
+                  (r) => r.id !== recordingId
+                );
+                return {
+                  ...evt,
+                  recordings: nextRecordings,
+                  recording_id: nextRecordings[0]?.id,
+                  recording_title: nextRecordings[0]?.title,
+                };
+              }),
+            },
+            false,
+            'calendar/removeEventRecording/success'
+          );
+          return true;
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : 'Failed to unlink recording from calendar event';
+          set({ error: msg }, false, 'calendar/removeEventRecording/error');
           return false;
         }
       },

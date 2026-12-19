@@ -33,6 +33,8 @@ export const enCalendar: typeof idCalendar = {
     comingSoonHint: 'Automatic recording bot for this platform is coming soon.',
     attendeesCount: '{count} attendees',
     organizer: 'Organizer: {email}',
+    recordingSingular: '{count} recording',
+    recordingsCount: '{count} recordings',
     platform: {
       google_meet: 'Google Meet',
       zoom: 'Zoom',
@@ -50,10 +52,12 @@ export const enCalendar: typeof idCalendar = {
   },
   modal: {
     description: 'Description',
+    linkedRecordingsTitle: 'Linked Recordings',
     linkedRecordingFallback: 'Linked Recording',
     openTranscript: 'Open Transcript & Summary',
     unlinkRecording: 'Unlink',
     unlinking: 'Unlinking...',
+    addRecording: 'Add Recording',
     linkExistingTitle: 'Link Existing Recording',
     searchRecordingsPlaceholder: 'Search recordings...',
     selectRecordingPlaceholder: 'Select a recording...',
@@ -75,5 +79,9 @@ export const enCalendar: typeof idCalendar = {
     autoRecordEnabled: 'Auto-record enabled.',
     autoRecordDisabled: 'Auto-record disabled.',
     autoRecordError: 'Failed to update auto-record setting.',
+    linkSuccess: 'Recording linked to calendar event.',
+    linkError: 'Failed to link recording to calendar event.',
+    unlinkSuccess: 'Recording unlinked from calendar event.',
+    unlinkError: 'Failed to unlink recording from calendar event.',
   },
 };

@@ -120,7 +120,8 @@ describe('DashboardCalendarTemplate', () => {
   const fetchEventsMock = vi.fn();
   const syncNowMock = vi.fn();
   const toggleAutoRecordMock = vi.fn();
-  const linkRecordingMock = vi.fn();
+  const addEventRecordingMock = vi.fn();
+  const removeEventRecordingMock = vi.fn();
   const clearErrorMock = vi.fn();
   const fetchCapabilitiesMock = vi.fn();
 
@@ -385,7 +386,7 @@ describe('DashboardCalendarTemplate', () => {
     expect(screen.getByRole('switch')).toBeDisabled();
 
     expect(modal).toHaveTextContent('Sprint Sync Recording');
-    const transcriptLink = screen.getByTestId('open-transcript-link');
+    const transcriptLink = screen.getByTestId('open-transcript-link-rec-123');
     expect(transcriptLink).toHaveAttribute('href', '/recordings/rec-123');
   });
 
@@ -443,11 +444,11 @@ describe('DashboardCalendarTemplate', () => {
     expect(modal3).toHaveTextContent('Offline Coffee Chat');
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
     expect(screen.queryByTestId('join-meeting-link-evt-3')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('open-transcript-link')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('open-transcript-link-rec-123')).not.toBeInTheDocument();
   });
 
   it('links an existing recording and renders Record / Upload for Meeting CTA when unlinked', async () => {
-    linkRecordingMock.mockResolvedValue(true);
+    addEventRecordingMock.mockResolvedValue(true);
     vi.mocked(apiFetch).mockResolvedValue({
       status: 'success',
       data: {
@@ -502,7 +503,8 @@ describe('DashboardCalendarTemplate', () => {
       fetchEvents: fetchEventsMock,
       syncNow: syncNowMock,
       toggleAutoRecord: toggleAutoRecordMock,
-      linkRecording: linkRecordingMock,
+      addEventRecording: addEventRecordingMock,
+      removeEventRecording: removeEventRecordingMock,
       clearError: clearErrorMock,
     } as never);
 
@@ -533,16 +535,18 @@ describe('DashboardCalendarTemplate', () => {
     fireEvent.click(screen.getByTestId('link-recording-confirm-btn'));
 
     await waitFor(() => {
-      expect(linkRecordingMock).toHaveBeenCalledWith(
+      expect(addEventRecordingMock).toHaveBeenCalledWith(
         'evt-2',
-        'rec-999',
-        'Design Review Recording'
+        expect.objectContaining({
+          id: 'rec-999',
+          title: 'Design Review Recording',
+        })
       );
     });
   });
 
   it('unlinks a linked recording from the Event Detail Modal', async () => {
-    linkRecordingMock.mockResolvedValue(true);
+    removeEventRecordingMock.mockResolvedValue(true);
 
     vi.mocked(useCalendarStore).mockReturnValue({
       connection: {
@@ -563,7 +567,8 @@ describe('DashboardCalendarTemplate', () => {
       fetchEvents: fetchEventsMock,
       syncNow: syncNowMock,
       toggleAutoRecord: toggleAutoRecordMock,
-      linkRecording: linkRecordingMock,
+      addEventRecording: addEventRecordingMock,
+      removeEventRecording: removeEventRecordingMock,
       clearError: clearErrorMock,
     } as never);
 
@@ -572,11 +577,156 @@ describe('DashboardCalendarTemplate', () => {
     // Open evt-1 (linked to rec-123)
     fireEvent.click(screen.getByTestId('calendar-event-evt-1'));
 
-    const unlinkBtn = await screen.findByTestId('unlink-recording-btn');
+    const unlinkBtn = await screen.findByTestId('unlink-recording-btn-rec-123');
     fireEvent.click(unlinkBtn);
 
     await waitFor(() => {
-      expect(linkRecordingMock).toHaveBeenCalledWith('evt-1', null);
+      expect(removeEventRecordingMock).toHaveBeenCalledWith('evt-1', 'rec-123');
+    });
+  });
+
+  it('displays recording count badges on Week & Month grid and supports multi-recording list, add, and unlink in modal', async () => {
+    addEventRecordingMock.mockResolvedValue(true);
+    removeEventRecordingMock.mockResolvedValue(true);
+
+    const multiRecordingEvents: CalendarEventDTO[] = [
+      {
+        ...mockEvents[0],
+        recordings: [
+          {
+            id: 'rec-123',
+            title: 'Sprint Sync Part 1',
+            status: 'completed',
+            duration_seconds: 185,
+          },
+          {
+            id: 'rec-456',
+            title: 'Sprint Sync Part 2',
+            status: 'completed',
+            duration_seconds: 90,
+          },
+        ],
+      },
+      mockEvents[1],
+    ];
+
+    vi.mocked(apiFetch).mockResolvedValue({
+      status: 'success',
+      data: {
+        items: [
+          {
+            id: 'rec-123',
+            title: 'Sprint Sync Part 1',
+            original_filename: 'part1.mp3',
+            file_size_bytes: 1024,
+            duration_seconds: 185,
+            source_type: 'upload',
+            status: 'completed',
+            selected_template: 'meeting',
+            output_language: 'en',
+            created_at: makeTodayIso(9, 0),
+            updated_at: makeTodayIso(9, 0),
+          },
+          {
+            id: 'rec-456',
+            title: 'Sprint Sync Part 2',
+            original_filename: 'part2.mp3',
+            file_size_bytes: 1024,
+            duration_seconds: 90,
+            source_type: 'upload',
+            status: 'completed',
+            selected_template: 'meeting',
+            output_language: 'en',
+            created_at: makeTodayIso(9, 30),
+            updated_at: makeTodayIso(9, 30),
+          },
+          {
+            id: 'rec-789',
+            title: 'Sprint Sync Part 3',
+            original_filename: 'part3.mp3',
+            file_size_bytes: 1024,
+            duration_seconds: 60,
+            source_type: 'upload',
+            status: 'completed',
+            selected_template: 'meeting',
+            output_language: 'en',
+            created_at: makeTodayIso(10, 0),
+            updated_at: makeTodayIso(10, 0),
+          },
+        ],
+        pagination: { page: 1, limit: 50, total_items: 3, total_pages: 1 },
+      },
+    } as never);
+
+    vi.mocked(useCalendarStore).mockReturnValue({
+      connection: {
+        connected: true,
+        google_email: 'bayu@gmail.com',
+        is_auto_record_enabled: true,
+        lead_time_minutes: 2,
+        status: 'connected',
+      },
+      events: multiRecordingEvents,
+      totalEvents: 2,
+      isLoadingStatus: false,
+      isLoadingEvents: false,
+      isSyncing: false,
+      isUpdatingSettings: false,
+      error: null,
+      fetchStatus: fetchStatusMock,
+      fetchEvents: fetchEventsMock,
+      syncNow: syncNowMock,
+      toggleAutoRecord: toggleAutoRecordMock,
+      addEventRecording: addEventRecordingMock,
+      removeEventRecording: removeEventRecordingMock,
+      clearError: clearErrorMock,
+    } as never);
+
+    render(<DashboardCalendarTemplate />);
+
+    // Week view badge shows "2 rekaman" / "2 recordings"
+    expect(screen.getByTestId('event-recordings-badge-evt-1')).toHaveTextContent(/2 (rekaman|recordings)/);
+    expect(screen.queryByTestId('event-recordings-badge-evt-2')).not.toBeInTheDocument();
+
+    // Month view badge also shows "2 rekaman" / "2 recordings"
+    fireEvent.click(screen.getByTestId('view-month-btn'));
+    expect(screen.getByTestId('event-recordings-badge-evt-1')).toHaveTextContent(/2 (rekaman|recordings)/);
+
+    // Open modal for evt-1
+    fireEvent.click(screen.getByTestId('calendar-event-evt-1'));
+
+    const item1 = await screen.findByTestId('linked-recording-item-rec-123');
+    const item2 = screen.getByTestId('linked-recording-item-rec-456');
+    expect(item1).toHaveTextContent('Sprint Sync Part 1');
+    expect(item1).toHaveTextContent('3m 05s');
+    expect(item2).toHaveTextContent('Sprint Sync Part 2');
+    expect(screen.getByTestId('open-transcript-link-rec-123')).toHaveAttribute('href', '/recordings/rec-123');
+    expect(screen.getByTestId('open-transcript-link-rec-456')).toHaveAttribute('href', '/recordings/rec-456');
+
+    // Add Recording picker is STILL available and filters out already-linked rec-123 & rec-456
+    const select = screen.getByTestId('recording-select') as HTMLSelectElement;
+    await waitFor(() => {
+      const values = Array.from(select.options).map((o) => o.value);
+      expect(values).toEqual(['', 'rec-789']);
+    });
+
+    fireEvent.change(select, { target: { value: 'rec-789' } });
+    fireEvent.click(screen.getByTestId('link-recording-confirm-btn'));
+
+    await waitFor(() => {
+      expect(addEventRecordingMock).toHaveBeenCalledWith(
+        'evt-1',
+        expect.objectContaining({
+          id: 'rec-789',
+          title: 'Sprint Sync Part 3',
+        })
+      );
+    });
+
+    // Unlink 1 recording (rec-123)
+    fireEvent.click(screen.getByTestId('unlink-recording-btn-rec-123'));
+    await waitFor(() => {
+      expect(removeEventRecordingMock).toHaveBeenCalledWith('evt-1', 'rec-123');
     });
   });
 
