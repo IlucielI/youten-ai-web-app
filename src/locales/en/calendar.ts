@@ -41,6 +41,19 @@ export const enCalendar: typeof idCalendar = {
       none: 'Other',
     },
   },
+  toolbar: {
+    today: 'Today',
+    previous: 'Previous',
+    next: 'Next',
+    week: 'Week',
+    month: 'Month',
+  },
+  modal: {
+    description: 'Description',
+    linkedRecordingFallback: 'Linked Recording',
+    openTranscript: 'Open Transcript & Summary',
+    close: 'Close',
+  },
   card: {
     comingSoonBadge: 'Coming Soon',
     comingSoonNote:

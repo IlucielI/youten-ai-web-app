@@ -43,6 +43,7 @@ export interface CalendarEventDTO {
   dispatch_status: 'PENDING' | 'DISPATCHING' | 'DISPATCHED' | 'SKIPPED_MANUAL' | 'SKIPPED_QUOTA' | 'FAILED';
   bot_session_id?: string;
   recording_id?: string;
+  recording_title?: string;
   error_message?: string;
   created_at: string;
 }
