@@ -5,6 +5,7 @@ import { DashboardCalendarTemplate } from './dashboard-calendar-template';
 import { useAuthStore } from '@/stores/auth.store';
 import { useCalendarStore } from '@/stores/calendar.store';
 import { useMeetingBotStore } from '@/stores/meeting-bot.store';
+import { apiFetch } from '@/lib/api-client';
 import type { CalendarEventDTO } from '@/server/dtos/calendar.dto';
 
 const mockReplace = vi.fn();
@@ -43,6 +44,10 @@ vi.mock('sonner', () => ({
     success: vi.fn(),
     error: vi.fn(),
   },
+}));
+
+vi.mock('@/lib/api-client', () => ({
+  apiFetch: vi.fn(),
 }));
 
 const mockUser = {
@@ -115,6 +120,7 @@ describe('DashboardCalendarTemplate', () => {
   const fetchEventsMock = vi.fn();
   const syncNowMock = vi.fn();
   const toggleAutoRecordMock = vi.fn();
+  const linkRecordingMock = vi.fn();
   const clearErrorMock = vi.fn();
   const fetchCapabilitiesMock = vi.fn();
 
@@ -242,7 +248,13 @@ describe('DashboardCalendarTemplate', () => {
 
     fireEvent.click(screen.getByTestId('calendar-sync-btn'));
     await waitFor(() => {
-      expect(syncNowMock).toHaveBeenCalledTimes(1);
+      expect(syncNowMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          start_date: expect.any(String),
+          end_date: expect.any(String),
+          limit: 100,
+        })
+      );
     });
   });
 
@@ -432,5 +444,139 @@ describe('DashboardCalendarTemplate', () => {
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
     expect(screen.queryByTestId('join-meeting-link-evt-3')).not.toBeInTheDocument();
     expect(screen.queryByTestId('open-transcript-link')).not.toBeInTheDocument();
+  });
+
+  it('links an existing recording and renders Record / Upload for Meeting CTA when unlinked', async () => {
+    linkRecordingMock.mockResolvedValue(true);
+    vi.mocked(apiFetch).mockResolvedValue({
+      status: 'success',
+      data: {
+        items: [
+          {
+            id: 'rec-999',
+            title: 'Design Review Recording',
+            original_filename: 'design-review.mp3',
+            file_size_bytes: 1024,
+            duration_seconds: 120,
+            source_type: 'upload',
+            status: 'completed',
+            selected_template: 'meeting',
+            output_language: 'en',
+            created_at: makeTodayIso(12, 0),
+            updated_at: makeTodayIso(12, 0),
+          },
+          {
+            id: 'rec-888',
+            title: 'Other Call',
+            original_filename: 'other.mp3',
+            file_size_bytes: 1024,
+            duration_seconds: 60,
+            source_type: 'upload',
+            status: 'completed',
+            selected_template: 'meeting',
+            output_language: 'en',
+            created_at: makeTodayIso(11, 0),
+            updated_at: makeTodayIso(11, 0),
+          },
+        ],
+        pagination: { page: 1, limit: 50, total_items: 2, total_pages: 1 },
+      },
+    } as never);
+
+    vi.mocked(useCalendarStore).mockReturnValue({
+      connection: {
+        connected: true,
+        google_email: 'bayu@gmail.com',
+        is_auto_record_enabled: true,
+        lead_time_minutes: 2,
+        status: 'connected',
+      },
+      events: mockEvents,
+      totalEvents: 3,
+      isLoadingStatus: false,
+      isLoadingEvents: false,
+      isSyncing: false,
+      isUpdatingSettings: false,
+      error: null,
+      fetchStatus: fetchStatusMock,
+      fetchEvents: fetchEventsMock,
+      syncNow: syncNowMock,
+      toggleAutoRecord: toggleAutoRecordMock,
+      linkRecording: linkRecordingMock,
+      clearError: clearErrorMock,
+    } as never);
+
+    render(<DashboardCalendarTemplate />);
+
+    // Open evt-2 (unlinked)
+    fireEvent.click(screen.getByTestId('calendar-event-evt-2'));
+
+    await waitFor(() => {
+      expect(apiFetch).toHaveBeenCalledWith('/api/recordings?limit=50');
+    });
+
+    const recordCta = screen.getByTestId('record-for-meeting-btn');
+    expect(recordCta).toHaveAttribute(
+      'href',
+      `/dashboard?title=${encodeURIComponent('Product Design Review')}`
+    );
+
+    const searchInput = screen.getByTestId('recording-search-input');
+    fireEvent.change(searchInput, { target: { value: 'Design' } });
+
+    const select = screen.getByTestId('recording-select') as HTMLSelectElement;
+    await waitFor(() => {
+      expect(select.options.length).toBe(2);
+    });
+
+    fireEvent.change(select, { target: { value: 'rec-999' } });
+    fireEvent.click(screen.getByTestId('link-recording-confirm-btn'));
+
+    await waitFor(() => {
+      expect(linkRecordingMock).toHaveBeenCalledWith(
+        'evt-2',
+        'rec-999',
+        'Design Review Recording'
+      );
+    });
+  });
+
+  it('unlinks a linked recording from the Event Detail Modal', async () => {
+    linkRecordingMock.mockResolvedValue(true);
+
+    vi.mocked(useCalendarStore).mockReturnValue({
+      connection: {
+        connected: true,
+        google_email: 'bayu@gmail.com',
+        is_auto_record_enabled: true,
+        lead_time_minutes: 2,
+        status: 'connected',
+      },
+      events: mockEvents,
+      totalEvents: 3,
+      isLoadingStatus: false,
+      isLoadingEvents: false,
+      isSyncing: false,
+      isUpdatingSettings: false,
+      error: null,
+      fetchStatus: fetchStatusMock,
+      fetchEvents: fetchEventsMock,
+      syncNow: syncNowMock,
+      toggleAutoRecord: toggleAutoRecordMock,
+      linkRecording: linkRecordingMock,
+      clearError: clearErrorMock,
+    } as never);
+
+    render(<DashboardCalendarTemplate />);
+
+    // Open evt-1 (linked to rec-123)
+    fireEvent.click(screen.getByTestId('calendar-event-evt-1'));
+
+    const unlinkBtn = await screen.findByTestId('unlink-recording-btn');
+    fireEvent.click(unlinkBtn);
+
+    await waitFor(() => {
+      expect(linkRecordingMock).toHaveBeenCalledWith('evt-1', null);
+    });
   });
 });

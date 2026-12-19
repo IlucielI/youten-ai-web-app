@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
+import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api-client';
 import type {
   GoogleCalendarConnectionResponse,
@@ -27,9 +28,10 @@ export interface CalendarActions {
   handleCallback: (code: string, state: string) => Promise<void>;
   disconnect: () => Promise<void>;
   updateSettings: (settings: { is_auto_record_enabled?: boolean; lead_time_minutes?: number }) => Promise<void>;
-  syncNow: () => Promise<void>;
+  syncNow: (query?: ListCalendarEventsQuery) => Promise<void>;
   fetchEvents: (query?: ListCalendarEventsQuery) => Promise<void>;
   toggleAutoRecord: (eventId: string, enabled: boolean) => Promise<void>;
+  linkRecording: (eventId: string, recordingId: string | null, recordingTitle?: string) => Promise<boolean>;
   clearError: () => void;
 }
 
@@ -155,7 +157,7 @@ export const useCalendarStore = create<CalendarStore>()(
         }
       },
 
-      syncNow: async () => {
+      syncNow: async (query?: ListCalendarEventsQuery) => {
         set({ isSyncing: true, error: null }, false, 'calendar/syncNow/start');
         try {
           const res = await apiFetch<ApiResponse<GoogleCalendarConnectionResponse>>(
@@ -167,7 +169,7 @@ export const useCalendarStore = create<CalendarStore>()(
             false,
             'calendar/syncNow/success'
           );
-          await get().fetchEvents();
+          await get().fetchEvents(query);
         } catch (err: unknown) {
           const msg = err instanceof Error ? err.message : 'Failed to synchronize calendar';
           set({ isSyncing: false, error: msg }, false, 'calendar/syncNow/error');
@@ -230,6 +232,49 @@ export const useCalendarStore = create<CalendarStore>()(
           const msg = err instanceof Error ? err.message : 'Failed to toggle auto record';
           set({ error: msg }, false, 'calendar/toggleAutoRecord/error');
           throw err;
+        }
+      },
+
+      linkRecording: async (
+        eventId: string,
+        recordingId: string | null,
+        recordingTitle?: string
+      ): Promise<boolean> => {
+        const prevEvents = get().events;
+        try {
+          await apiFetch<BaseResponse>(`/api/calendar/events/${eventId}/recording`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ recording_id: recordingId }),
+          });
+
+          set(
+            {
+              events: prevEvents.map((evt) =>
+                evt.id === eventId
+                  ? {
+                      ...evt,
+                      recording_id: recordingId ?? undefined,
+                      recording_title: recordingId ? recordingTitle : undefined,
+                    }
+                  : evt
+              ),
+            },
+            false,
+            'calendar/linkRecording/success'
+          );
+
+          toast.success(
+            recordingId
+              ? 'Recording linked to calendar event.'
+              : 'Recording unlinked from calendar event.'
+          );
+          return true;
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : 'Failed to update linked recording';
+          set({ error: msg }, false, 'calendar/linkRecording/error');
+          toast.error(msg);
+          return false;
         }
       },
 

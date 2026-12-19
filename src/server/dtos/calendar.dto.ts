@@ -26,6 +26,10 @@ export interface ToggleEventAutoRecordRequest {
   auto_record_enabled: boolean;
 }
 
+export interface LinkEventRecordingRequest {
+  recording_id: string | null;
+}
+
 export interface CalendarEventDTO {
   id: string;
   google_event_id: string;

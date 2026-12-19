@@ -6,6 +6,7 @@ import {
   GoogleCalendarConnectionResponse,
   UpdateCalendarSettingsRequest,
   ToggleEventAutoRecordRequest,
+  LinkEventRecordingRequest,
   CalendarEventsListResponse,
   ListCalendarEventsQuery,
 } from '../dtos/calendar.dto';
@@ -58,6 +59,10 @@ export class CalendarRepository implements ICalendarRepository {
 
   async toggleEventAutoRecord(eventId: string, payload: ToggleEventAutoRecordRequest): Promise<BaseResponse> {
     return this.http.patch<BaseResponse>(`/v1/calendar/events/${eventId}/auto-record`, payload);
+  }
+
+  async linkEventRecording(eventId: string, payload: LinkEventRecordingRequest): Promise<BaseResponse> {
+    return this.http.patch<BaseResponse>(`/v1/calendar/events/${eventId}/recording`, payload);
   }
 }
 

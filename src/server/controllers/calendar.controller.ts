@@ -6,6 +6,7 @@ import {
   GoogleCalendarCallbackSchema,
   UpdateCalendarSettingsSchema,
   ToggleEventAutoRecordSchema,
+  LinkEventRecordingSchema,
   ListCalendarEventsQuerySchema,
 } from '../schemas/calendar.schema';
 import { ILogger } from '../logger/logger.interface';
@@ -67,6 +68,13 @@ export class CalendarController extends BaseController {
     return this.handle(req, async () => {
       const body = await this.getBody(req, ToggleEventAutoRecordSchema);
       return this.calendarService.toggleEventAutoRecord(eventId, body);
+    });
+  }
+
+  async linkEventRecording(req: Request, eventId: string): Promise<NextResponse> {
+    return this.handle(req, async () => {
+      const body = await this.getBody(req, LinkEventRecordingSchema);
+      return this.calendarService.linkEventRecording(eventId, body);
     });
   }
 }

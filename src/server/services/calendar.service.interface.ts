@@ -4,6 +4,7 @@ import {
   GoogleCalendarConnectionResponse,
   UpdateCalendarSettingsRequest,
   ToggleEventAutoRecordRequest,
+  LinkEventRecordingRequest,
   CalendarEventsListResponse,
   ListCalendarEventsQuery,
 } from '../dtos/calendar.dto';
@@ -18,5 +19,6 @@ export interface ICalendarService {
   disconnect(): Promise<BaseResponse>;
   listEvents(query: ListCalendarEventsQuery): Promise<ApiResponse<CalendarEventsListResponse>>;
   toggleEventAutoRecord(eventId: string, payload: ToggleEventAutoRecordRequest): Promise<BaseResponse>;
+  linkEventRecording(eventId: string, payload: LinkEventRecordingRequest): Promise<BaseResponse>;
 }
 
