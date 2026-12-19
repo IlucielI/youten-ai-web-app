@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -329,6 +329,23 @@ export const DashboardCalendarTemplate: React.FC = () => {
   const weekScrollRef = useRef<HTMLDivElement | null>(null);
   const hasScrolledToWorkingHoursRef = useRef(false);
 
+  const setWeekScrollNode = useCallback((node: HTMLDivElement | null) => {
+    weekScrollRef.current = node;
+    if (!node || hasScrolledToWorkingHoursRef.current) {
+      return;
+    }
+    const targetScrollTop = WORKING_HOUR_START * HOUR_HEIGHT_PX;
+    node.scrollTop = targetScrollTop;
+    hasScrolledToWorkingHoursRef.current = true;
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        if (weekScrollRef.current === node) {
+          node.scrollTop = targetScrollTop;
+        }
+      });
+    }
+  }, []);
+
   useEffect(() => {
     if (!isInitialized) {
       void fetchUser();
@@ -531,12 +548,19 @@ export const DashboardCalendarTemplate: React.FC = () => {
       hasScrolledToWorkingHoursRef.current = false;
       return;
     }
-    if (isInitialLoading || hasScrolledToWorkingHoursRef.current || !weekScrollRef.current) {
+    if (
+      !isInitialized ||
+      authLoading ||
+      !user ||
+      isInitialLoading ||
+      hasScrolledToWorkingHoursRef.current ||
+      !weekScrollRef.current
+    ) {
       return;
     }
     weekScrollRef.current.scrollTop = WORKING_HOUR_START * HOUR_HEIGHT_PX;
     hasScrolledToWorkingHoursRef.current = true;
-  }, [viewMode, isInitialLoading, isConnected]);
+  }, [viewMode, isInitialLoading, isConnected, isInitialized, authLoading, user]);
 
   if (!isInitialized || authLoading || !user) {
     return (
@@ -801,7 +825,7 @@ export const DashboardCalendarTemplate: React.FC = () => {
 
                     {/* Scrollable Hourly Grid */}
                     <div
-                      ref={weekScrollRef}
+                      ref={setWeekScrollNode}
                       data-testid="calendar-week-scroll"
                       className="max-h-[520px] overflow-y-auto"
                     >
