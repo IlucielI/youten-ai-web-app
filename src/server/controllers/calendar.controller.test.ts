@@ -115,6 +115,18 @@ describe('CalendarController', () => {
       message: 'Event recording updated successfully',
       timestamp: '2026-11-23T10:00:00Z',
     }),
+    addEventRecording: vi.fn().mockResolvedValue({
+      status: ResponseStatus.SUCCESS,
+      code: ResponseCode.SUCCESS,
+      message: 'Event recording added successfully',
+      timestamp: '2026-11-23T10:00:00Z',
+    }),
+    removeEventRecording: vi.fn().mockResolvedValue({
+      status: ResponseStatus.SUCCESS,
+      code: ResponseCode.SUCCESS,
+      message: 'Event recording removed successfully',
+      timestamp: '2026-11-23T10:00:00Z',
+    }),
   };
 
   const controller = new CalendarController(mockService);
@@ -183,6 +195,28 @@ describe('CalendarController', () => {
 
     expect(res.status).toBe(200);
     expect(mockService.linkEventRecording).toHaveBeenCalledWith('evt-123', { recording_id: 'rec-456' });
+  });
+
+  it('handles addEventRecording returning 200', async () => {
+    const req = new Request('http://localhost:3000/api/calendar/events/evt-123/recordings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ recording_id: 'rec-789' }),
+    });
+    const res = await controller.addEventRecording(req, 'evt-123');
+
+    expect(res.status).toBe(200);
+    expect(mockService.addEventRecording).toHaveBeenCalledWith('evt-123', { recording_id: 'rec-789' });
+  });
+
+  it('handles removeEventRecording returning 200', async () => {
+    const req = new Request('http://localhost:3000/api/calendar/events/evt-123/recordings/rec-789', {
+      method: 'DELETE',
+    });
+    const res = await controller.removeEventRecording(req, 'evt-123', 'rec-789');
+
+    expect(res.status).toBe(200);
+    expect(mockService.removeEventRecording).toHaveBeenCalledWith('evt-123', 'rec-789');
   });
 });
 

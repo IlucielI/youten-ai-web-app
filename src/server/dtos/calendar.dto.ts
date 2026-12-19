@@ -30,6 +30,18 @@ export interface LinkEventRecordingRequest {
   recording_id: string | null;
 }
 
+export interface AddEventRecordingRequest {
+  recording_id: string;
+}
+
+export interface CalendarEventRecordingDTO {
+  id: string;
+  title: string;
+  status?: string;
+  duration_seconds?: number;
+  created_at?: string;
+}
+
 export interface CalendarEventDTO {
   id: string;
   google_event_id: string;
@@ -48,6 +60,7 @@ export interface CalendarEventDTO {
   bot_session_id?: string;
   recording_id?: string;
   recording_title?: string;
+  recordings?: CalendarEventRecordingDTO[];
   error_message?: string;
   created_at: string;
 }

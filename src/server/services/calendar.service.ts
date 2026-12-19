@@ -10,6 +10,7 @@ import {
   UpdateCalendarSettingsRequest,
   ToggleEventAutoRecordRequest,
   LinkEventRecordingRequest,
+  AddEventRecordingRequest,
   CalendarEventsListResponse,
   ListCalendarEventsQuery,
 } from '../dtos/calendar.dto';
@@ -56,6 +57,14 @@ export class CalendarService implements ICalendarService {
 
   async linkEventRecording(eventId: string, payload: LinkEventRecordingRequest): Promise<BaseResponse> {
     return this.calendarRepo.linkEventRecording(eventId, payload);
+  }
+
+  async addEventRecording(eventId: string, payload: AddEventRecordingRequest): Promise<BaseResponse> {
+    return this.calendarRepo.addEventRecording(eventId, payload);
+  }
+
+  async removeEventRecording(eventId: string, recordingId: string): Promise<BaseResponse> {
+    return this.calendarRepo.removeEventRecording(eventId, recordingId);
   }
 }
 

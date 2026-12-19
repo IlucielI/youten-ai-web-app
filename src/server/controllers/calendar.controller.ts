@@ -7,6 +7,7 @@ import {
   UpdateCalendarSettingsSchema,
   ToggleEventAutoRecordSchema,
   LinkEventRecordingSchema,
+  AddEventRecordingSchema,
   ListCalendarEventsQuerySchema,
 } from '../schemas/calendar.schema';
 import { ILogger } from '../logger/logger.interface';
@@ -75,6 +76,19 @@ export class CalendarController extends BaseController {
     return this.handle(req, async () => {
       const body = await this.getBody(req, LinkEventRecordingSchema);
       return this.calendarService.linkEventRecording(eventId, body);
+    });
+  }
+
+  async addEventRecording(req: Request, eventId: string): Promise<NextResponse> {
+    return this.handle(req, async () => {
+      const body = await this.getBody(req, AddEventRecordingSchema);
+      return this.calendarService.addEventRecording(eventId, body);
+    });
+  }
+
+  async removeEventRecording(req: Request, eventId: string, recordingId: string): Promise<NextResponse> {
+    return this.handle(req, async () => {
+      return this.calendarService.removeEventRecording(eventId, recordingId);
     });
   }
 }

@@ -18,6 +18,10 @@ export const LinkEventRecordingSchema = z.object({
   recording_id: z.string().min(1).nullable(),
 });
 
+export const AddEventRecordingSchema = z.object({
+  recording_id: z.string().min(1, 'Recording ID is required'),
+});
+
 export const ListCalendarEventsQuerySchema = z.object({
   start_date: z.string().optional(),
   end_date: z.string().optional(),
