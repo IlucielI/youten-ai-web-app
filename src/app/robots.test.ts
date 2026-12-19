@@ -18,7 +18,7 @@ describe('robots', () => {
     expect(res.rules).toEqual([
       {
         userAgent: '*',
-        allow: ['/', '/login', '/register', '/forgot-password'],
+        allow: ['/', '/login', '/register', '/forgot-password', '/privacy', '/terms'],
         disallow: [
           '/dashboard',
           '/dashboard/*',

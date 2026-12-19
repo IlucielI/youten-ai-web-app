@@ -22,6 +22,16 @@ describe('Footer Component', () => {
     expect(screen.queryByRole('link', { name: /System Status/i })).not.toBeInTheDocument();
   });
 
+  it('renders legal links to privacy policy and terms of service', () => {
+    render(<Footer />);
+
+    const privacyLink = screen.getByTestId('footer-privacy-link');
+    const termsLink = screen.getByTestId('footer-terms-link');
+
+    expect(privacyLink).toHaveAttribute('href', '/privacy');
+    expect(termsLink).toHaveAttribute('href', '/terms');
+  });
+
   it('applies custom className correctly', () => {
     render(<Footer className="custom-test-class" />);
 

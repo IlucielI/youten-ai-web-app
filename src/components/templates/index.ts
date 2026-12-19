@@ -5,6 +5,7 @@ export * from './dashboard';
 export * from './dashboard-layout';
 export * from './invitation';
 export * from './landing';
+export * from './legal';
 export * from './recording-detail';
 export * from './recording-processing';
 export * from './settings';

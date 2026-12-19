@@ -16,4 +16,5 @@ export * from './feedback.service.interface';
 export * from './feedback.service';
 export * from './calendar.service.interface';
 export * from './calendar.service';
+export * from './legal.service';
 
