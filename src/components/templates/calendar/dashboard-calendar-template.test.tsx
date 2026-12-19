@@ -831,6 +831,53 @@ describe('DashboardCalendarTemplate', () => {
     });
   });
 
+  it('re-scrolls Week View to 08:00 (384px) if calendar-week-scroll unmounts during isInitialLoading and remounts', async () => {
+    const baseCalendarState = {
+      connection: {
+        connected: true,
+        google_email: 'user@example.com',
+        is_auto_record_enabled: true,
+        lead_time_minutes: 2,
+        status: 'connected',
+      },
+      events: [] as typeof mockEvents,
+      totalEvents: 0,
+      isLoadingStatus: false,
+      isLoadingEvents: false,
+      isSyncing: false,
+      isUpdatingSettings: false,
+      error: null,
+      fetchStatus: fetchStatusMock,
+      fetchEvents: fetchEventsMock,
+      syncNow: syncNowMock,
+      toggleAutoRecord: toggleAutoRecordMock,
+      clearError: clearErrorMock,
+    };
+
+    vi.mocked(useCalendarStore).mockReturnValue(baseCalendarState as never);
+    const { rerender } = render(<DashboardCalendarTemplate />);
+    expect(screen.getByTestId('calendar-week-scroll').scrollTop).toBe(384);
+
+    vi.mocked(useCalendarStore).mockReturnValue({
+      ...baseCalendarState,
+      isLoadingEvents: true,
+    } as never);
+    rerender(<DashboardCalendarTemplate />);
+    expect(screen.queryByTestId('calendar-week-scroll')).not.toBeInTheDocument();
+
+    vi.mocked(useCalendarStore).mockReturnValue({
+      ...baseCalendarState,
+      events: mockEvents,
+      totalEvents: 3,
+      isLoadingEvents: false,
+    } as never);
+    rerender(<DashboardCalendarTemplate />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('calendar-week-scroll').scrollTop).toBe(384);
+    });
+  });
+
   it('applies muted background only to non-working hours (< 8 or >= 17) in Week View', () => {
     vi.mocked(useCalendarStore).mockReturnValue({
       connection: {
