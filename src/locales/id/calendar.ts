@@ -39,6 +39,19 @@ export const idCalendar = {
       none: 'Lainnya',
     },
   },
+  toolbar: {
+    today: 'Hari Ini',
+    previous: 'Sebelumnya',
+    next: 'Berikutnya',
+    week: 'Minggu',
+    month: 'Bulan',
+  },
+  modal: {
+    description: 'Deskripsi',
+    linkedRecordingFallback: 'Rekaman Terhubung',
+    openTranscript: 'Buka Transkrip & Ringkasan',
+    close: 'Tutup',
+  },
   card: {
     comingSoonBadge: 'Segera Hadir',
     comingSoonNote:

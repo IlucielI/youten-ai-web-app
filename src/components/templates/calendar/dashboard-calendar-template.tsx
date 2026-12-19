@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -15,6 +15,9 @@ import {
   CheckCircle2,
   Link2,
   X,
+  ChevronLeft,
+  ChevronRight,
+  FileText,
 } from 'lucide-react';
 import { Navbar } from '@/components/organisms/navbar';
 import { Footer } from '@/components/organisms/footer';
@@ -24,6 +27,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/atoms/skeleton';
 import { Switch } from '@/components/atoms/switch';
 import { Label } from '@/components/atoms/label';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/atoms/dialog';
 import { useAuthStore } from '@/stores/auth.store';
 import { useCalendarStore } from '@/stores/calendar.store';
 import { useMeetingBotStore } from '@/stores/meeting-bot.store';
@@ -31,6 +41,11 @@ import { useTranslation } from '@/locales';
 import type { CalendarEventDTO } from '@/server/dtos/calendar.dto';
 import type { MeetingBotCapabilities } from '@/server/dtos/meeting-bot.dto';
 import { toast } from 'sonner';
+
+type CalendarViewMode = 'week' | 'month';
+
+const HOUR_HEIGHT_PX = 48;
+const HOURS = Array.from({ length: 24 }, (_, idx) => idx);
 
 const PLATFORM_CAPABILITY_MAP: Partial<
   Record<CalendarEventDTO['meeting_platform'], keyof MeetingBotCapabilities>
@@ -48,6 +63,104 @@ const PLATFORM_BADGE_CLASSES: Record<CalendarEventDTO['meeting_platform'], strin
   discord: 'bg-violet-500/10 text-violet-600 dark:text-violet-400 border-violet-500/20',
   none: 'bg-muted text-muted-foreground border-border',
 };
+
+const PLATFORM_EVENT_BLOCK_CLASSES: Record<CalendarEventDTO['meeting_platform'], string> = {
+  google_meet:
+    'border-l-emerald-500 bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-950 dark:text-emerald-100',
+  zoom: 'border-l-blue-500 bg-blue-500/10 hover:bg-blue-500/15 text-blue-950 dark:text-blue-100',
+  ms_teams:
+    'border-l-indigo-500 bg-indigo-500/10 hover:bg-indigo-500/15 text-indigo-950 dark:text-indigo-100',
+  discord:
+    'border-l-violet-500 bg-violet-500/10 hover:bg-violet-500/15 text-violet-950 dark:text-violet-100',
+  none: 'border-l-primary bg-primary/10 hover:bg-primary/15 text-foreground',
+};
+
+function toLocalDateKey(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function getWeekDays(anchorDate: Date): Date[] {
+  const start = new Date(anchorDate);
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - start.getDay());
+
+  return Array.from({ length: 7 }, (_, idx) => {
+    const d = new Date(start);
+    d.setDate(start.getDate() + idx);
+    return d;
+  });
+}
+
+function getMonthGridDays(anchorDate: Date): Date[] {
+  const firstOfMonth = new Date(anchorDate.getFullYear(), anchorDate.getMonth(), 1);
+  const gridStart = new Date(firstOfMonth);
+  gridStart.setDate(firstOfMonth.getDate() - firstOfMonth.getDay());
+  gridStart.setHours(0, 0, 0, 0);
+
+  const lastOfMonth = new Date(anchorDate.getFullYear(), anchorDate.getMonth() + 1, 0);
+  const gridEnd = new Date(lastOfMonth);
+  gridEnd.setDate(lastOfMonth.getDate() + (6 - lastOfMonth.getDay()));
+  gridEnd.setHours(23, 59, 59, 999);
+
+  const days: Date[] = [];
+  const cursor = new Date(gridStart);
+  while (cursor <= gridEnd) {
+    days.push(new Date(cursor));
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return days;
+}
+
+function getVisibleRange(anchorDate: Date, viewMode: CalendarViewMode): { start: Date; end: Date } {
+  if (viewMode === 'month') {
+    const days = getMonthGridDays(anchorDate);
+    const start = new Date(days[0]);
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(days[days.length - 1]);
+    end.setHours(23, 59, 59, 999);
+    return { start, end };
+  }
+
+  const days = getWeekDays(anchorDate);
+  const start = new Date(days[0]);
+  start.setHours(0, 0, 0, 0);
+  const end = new Date(days[6]);
+  end.setHours(23, 59, 59, 999);
+  return { start, end };
+}
+
+function formatRangeLabel(anchorDate: Date, viewMode: CalendarViewMode, locale: string): string {
+  const localeTag = locale === 'id' ? 'id-ID' : 'en-US';
+  if (viewMode === 'month') {
+    return anchorDate.toLocaleDateString(localeTag, { month: 'long', year: 'numeric' });
+  }
+
+  const days = getWeekDays(anchorDate);
+  const first = days[0];
+  const last = days[6];
+  const sameYear = first.getFullYear() === last.getFullYear();
+  const sameMonth = sameYear && first.getMonth() === last.getMonth();
+
+  if (sameMonth) {
+    const monthYear = last.toLocaleDateString(localeTag, { month: 'short', year: 'numeric' });
+    return `${first.getDate()} – ${last.getDate()} ${monthYear}`;
+  }
+
+  const startStr = first.toLocaleDateString(localeTag, {
+    month: 'short',
+    day: 'numeric',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  });
+  const endStr = last.toLocaleDateString(localeTag, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+  return `${startStr} – ${endStr}`;
+}
 
 function formatMeetingTimeRange(startIso: string, endIso: string, locale: string): string {
   const start = new Date(startIso);
@@ -74,6 +187,13 @@ function formatMeetingTimeRange(startIso: string, endIso: string, locale: string
   return `${datePart} · ${startTime} - ${endTime}`;
 }
 
+function formatShortTime(iso: string, locale: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const localeTag = locale === 'id' ? 'id-ID' : 'en-US';
+  return date.toLocaleTimeString(localeTag, { hour: '2-digit', minute: '2-digit' });
+}
+
 function getAutoRecordCapabilityStatus(
   platform: CalendarEventDTO['meeting_platform'],
   capabilities: MeetingBotCapabilities | null
@@ -87,6 +207,53 @@ function getAutoRecordCapabilityStatus(
     isAvailable: status === 'available',
     isComingSoon: status !== 'available',
   };
+}
+
+interface PositionedEvent {
+  event: CalendarEventDTO;
+  topPx: number;
+  heightPx: number;
+  columnIndex: number;
+  totalColumns: number;
+}
+
+function layoutDayEvents(dayEvents: CalendarEventDTO[], dayDate: Date): PositionedEvent[] {
+  const dayKey = toLocalDateKey(dayDate);
+  const parsed = dayEvents
+    .map((event) => {
+      const start = new Date(event.start_time);
+      const end = new Date(event.end_time);
+      if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return null;
+
+      const startMin = toLocalDateKey(start) === dayKey ? start.getHours() * 60 + start.getMinutes() : 0;
+      const rawEndMin =
+        toLocalDateKey(end) === dayKey ? end.getHours() * 60 + end.getMinutes() : 24 * 60;
+      const endMin = Math.max(startMin + 30, rawEndMin);
+      return { event, startMin, endMin };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null)
+    .sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin);
+
+  const columnsEnd: number[] = [];
+  const placed = parsed.map((item) => {
+    let colIdx = columnsEnd.findIndex((endMin) => endMin <= item.startMin);
+    if (colIdx === -1) {
+      colIdx = columnsEnd.length;
+      columnsEnd.push(item.endMin);
+    } else {
+      columnsEnd[colIdx] = item.endMin;
+    }
+    return { ...item, columnIndex: colIdx };
+  });
+
+  const totalColumns = Math.max(1, columnsEnd.length);
+  return placed.map((item) => ({
+    event: item.event,
+    topPx: (item.startMin / 60) * HOUR_HEIGHT_PX,
+    heightPx: Math.max(24, ((item.endMin - item.startMin) / 60) * HOUR_HEIGHT_PX),
+    columnIndex: item.columnIndex,
+    totalColumns,
+  }));
 }
 
 export const DashboardCalendarTemplate: React.FC = () => {
@@ -109,6 +276,10 @@ export const DashboardCalendarTemplate: React.FC = () => {
   } = useCalendarStore();
   const { capabilities, fetchCapabilities } = useMeetingBotStore();
 
+  const [viewMode, setViewMode] = useState<CalendarViewMode>('week');
+  const [currentDate, setCurrentDate] = useState<Date>(() => new Date());
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+
   useEffect(() => {
     if (!isInitialized) {
       void fetchUser();
@@ -129,10 +300,36 @@ export const DashboardCalendarTemplate: React.FC = () => {
     }
   }, [user, fetchStatus, capabilities, fetchCapabilities]);
 
+  const visibleRange = useMemo(() => getVisibleRange(currentDate, viewMode), [currentDate, viewMode]);
+  const rangeStartIso = visibleRange.start.toISOString();
+  const rangeEndIso = visibleRange.end.toISOString();
+
   useEffect(() => {
     if (!user || !connection?.connected) return;
-    void fetchEvents();
-  }, [user, connection?.connected, fetchEvents]);
+    void fetchEvents({
+      start_date: rangeStartIso,
+      end_date: rangeEndIso,
+      limit: 100,
+    });
+  }, [user, connection?.connected, rangeStartIso, rangeEndIso, fetchEvents]);
+
+  const eventsByDay = useMemo(() => {
+    const map = new Map<string, CalendarEventDTO[]>();
+    for (const evt of events) {
+      const start = new Date(evt.start_time);
+      if (Number.isNaN(start.getTime())) continue;
+      const key = toLocalDateKey(start);
+      const list = map.get(key) ?? [];
+      list.push(evt);
+      map.set(key, list);
+    }
+    return map;
+  }, [events]);
+
+  const selectedEvent = useMemo(
+    () => events.find((evt) => evt.id === selectedEventId) ?? null,
+    [events, selectedEventId]
+  );
 
   const handleLogout = async () => {
     await logout();
@@ -159,6 +356,21 @@ export const DashboardCalendarTemplate: React.FC = () => {
     }
   };
 
+  const handleToday = () => {
+    setCurrentDate(new Date());
+  };
+
+  const handleNavigate = (direction: -1 | 1) => {
+    setCurrentDate((prev) => {
+      if (viewMode === 'month') {
+        return new Date(prev.getFullYear(), prev.getMonth() + direction, 1);
+      }
+      const next = new Date(prev);
+      next.setDate(prev.getDate() + direction * 7);
+      return next;
+    });
+  };
+
   if (!isInitialized || authLoading || !user) {
     return (
       <div
@@ -176,17 +388,28 @@ export const DashboardCalendarTemplate: React.FC = () => {
   }
 
   const isConnected = Boolean(connection?.connected);
-  const isInitialLoading = (isLoadingStatus && connection === null) || (isConnected && isLoadingEvents && events.length === 0);
+  const isInitialLoading =
+    (isLoadingStatus && connection === null) ||
+    (isConnected && isLoadingEvents && events.length === 0);
+
+  const todayKey = toLocalDateKey(new Date());
+  const weekDays = getWeekDays(currentDate);
+  const monthDays = getMonthGridDays(currentDate);
+  const localeTag = locale === 'id' ? 'id-ID' : 'en-US';
+  const rangeLabel = formatRangeLabel(currentDate, viewMode, locale);
 
   return (
-    <div data-testid="dashboard-calendar-page" className="min-h-screen bg-background text-foreground font-sans flex flex-col">
+    <div
+      data-testid="dashboard-calendar-page"
+      className="min-h-screen bg-background text-foreground font-sans flex flex-col"
+    >
       <Navbar
         user={{ name: user.full_name || user.email, email: user.email }}
         onLogout={handleLogout}
         currentPath="/dashboard/calendar"
       />
 
-      <main className="max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 flex-1">
+      <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 flex-1">
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/80 pb-6">
           <div>
@@ -197,9 +420,7 @@ export const DashboardCalendarTemplate: React.FC = () => {
             <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">
               {t('calendar.header.title')}
             </h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              {t('calendar.header.subtitle')}
-            </p>
+            <p className="text-sm text-muted-foreground mt-1">{t('calendar.header.subtitle')}</p>
           </div>
 
           {isConnected && (
@@ -306,143 +527,426 @@ export const DashboardCalendarTemplate: React.FC = () => {
           </Card>
         )}
 
-        {/* Connected Empty Events State */}
-        {!isInitialLoading && isConnected && events.length === 0 && (
-          <Card data-testid="calendar-empty-events" className="border-dashed border-border bg-card/60">
-            <CardContent className="py-12 flex flex-col items-center text-center space-y-3">
-              <div className="w-12 h-12 rounded-full bg-muted text-muted-foreground flex items-center justify-center">
-                <Calendar className="w-6 h-6" />
-              </div>
-              <div className="space-y-1">
-                <h2 className="text-base font-semibold text-foreground">
-                  {t('calendar.emptyEvents.title')}
-                </h2>
-                <p className="text-sm text-muted-foreground max-w-md">
-                  {t('calendar.emptyEvents.description')}
-                </p>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleSyncNow}
-                disabled={isSyncing}
-                className="gap-1.5 mt-2"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-                <span>{isSyncing ? t('calendar.header.syncing') : t('calendar.header.syncNow')}</span>
-              </Button>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Connected Upcoming Meetings List */}
-        {!isInitialLoading && isConnected && events.length > 0 && (
-          <div data-testid="calendar-events-list" className="space-y-3">
-            {events.map((event) => {
-              const { isAvailable, isComingSoon } = getAutoRecordCapabilityStatus(
-                event.meeting_platform,
-                capabilities
-              );
-              const platformLabel = t(`calendar.event.platform.${event.meeting_platform}`);
-              const timeRange = formatMeetingTimeRange(event.start_time, event.end_time, locale);
-
-              return (
-                <Card
-                  key={event.id}
-                  data-testid={`calendar-event-card-${event.id}`}
-                  className="border-border bg-card hover:border-border/80 transition-colors"
+        {/* Connected Google Calendar-style View */}
+        {!isInitialLoading && isConnected && (
+          <div className="space-y-4">
+            {/* Toolbar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleToday}
+                  data-testid="calendar-today-btn"
+                  className="text-xs font-semibold"
                 >
-                  <CardContent className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                    <div className="space-y-2 min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-base font-semibold text-foreground truncate">
-                          {event.title}
-                        </h3>
-                        <Badge
-                          variant="outline"
-                          className={`text-[11px] font-medium ${PLATFORM_BADGE_CLASSES[event.meeting_platform]}`}
-                        >
-                          <Video className="w-3 h-3 mr-1" />
-                          {platformLabel}
-                        </Badge>
-                      </div>
+                  {t('calendar.toolbar.today')}
+                </Button>
 
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                        {timeRange && (
-                          <span className="inline-flex items-center gap-1.5">
-                            <Clock className="w-3.5 h-3.5" />
-                            <span>{timeRange}</span>
-                          </span>
-                        )}
-                        {typeof event.attendees_count === 'number' && (
-                          <span className="inline-flex items-center gap-1.5">
-                            <Users className="w-3.5 h-3.5" />
-                            <span>
-                              {t('calendar.event.attendeesCount', { count: event.attendees_count })}
-                            </span>
-                          </span>
-                        )}
-                        {event.organizer_email && (
-                          <span className="truncate">
-                            {t('calendar.event.organizer', { email: event.organizer_email })}
-                          </span>
-                        )}
-                      </div>
+                <div className="flex items-center">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => handleNavigate(-1)}
+                    aria-label={t('calendar.toolbar.previous')}
+                    data-testid="calendar-prev-btn"
+                    className="h-8 w-8"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => handleNavigate(1)}
+                    aria-label={t('calendar.toolbar.next')}
+                    data-testid="calendar-next-btn"
+                    className="h-8 w-8"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </Button>
+                </div>
+
+                <h2
+                  data-testid="calendar-range-label"
+                  className="text-sm sm:text-base font-bold text-foreground ml-1"
+                >
+                  {rangeLabel}
+                </h2>
+              </div>
+
+              <div className="inline-flex items-center rounded-lg border border-border bg-muted/40 p-0.5">
+                <Button
+                  type="button"
+                  variant={viewMode === 'week' ? 'secondary' : 'ghost'}
+                  size="sm"
+                  onClick={() => setViewMode('week')}
+                  data-testid="view-week-btn"
+                  className="h-7 px-3 text-xs font-semibold"
+                >
+                  {t('calendar.toolbar.week')}
+                </Button>
+                <Button
+                  type="button"
+                  variant={viewMode === 'month' ? 'secondary' : 'ghost'}
+                  size="sm"
+                  onClick={() => setViewMode('month')}
+                  data-testid="view-month-btn"
+                  className="h-7 px-3 text-xs font-semibold"
+                >
+                  {t('calendar.toolbar.month')}
+                </Button>
+              </div>
+            </div>
+
+            {/* Week Time-Grid View */}
+            {viewMode === 'week' && (
+              <div
+                data-testid="calendar-week-grid"
+                className="rounded-xl border border-border bg-card overflow-hidden"
+              >
+                <div className="overflow-x-auto">
+                  <div className="min-w-[760px]">
+                    {/* Day Headers */}
+                    <div className="grid grid-cols-[56px_repeat(7,minmax(0,1fr))] border-b border-border bg-muted/20">
+                      <div className="border-r border-border/60" />
+                      {weekDays.map((day) => {
+                        const dayKey = toLocalDateKey(day);
+                        const isToday = dayKey === todayKey;
+                        const weekday = day.toLocaleDateString(localeTag, { weekday: 'short' });
+                        return (
+                          <div
+                            key={dayKey}
+                            className={`py-2.5 px-2 text-center border-r last:border-r-0 border-border/60 ${
+                              isToday ? 'bg-primary/5' : ''
+                            }`}
+                          >
+                            <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                              {weekday}
+                            </div>
+                            <div
+                              className={`mt-1 mx-auto w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold ${
+                                isToday
+                                  ? 'bg-primary text-primary-foreground'
+                                  : 'text-foreground'
+                              }`}
+                            >
+                              {day.getDate()}
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-4 shrink-0">
-                      {event.meeting_url && (
-                        <Button variant="outline" size="sm" asChild className="gap-1.5 text-xs font-semibold">
-                          <a
-                            href={event.meeting_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            data-testid={`join-meeting-link-${event.id}`}
-                          >
-                            <ExternalLink className="w-3.5 h-3.5" />
-                            <span>{t('calendar.event.joinMeeting')}</span>
-                          </a>
-                        </Button>
-                      )}
-
-                      <div className="flex items-center gap-2.5 pl-2 border-l border-border">
-                        <div className="flex flex-col items-end gap-0.5">
-                          <div className="flex items-center gap-1.5">
-                            <Label
-                              htmlFor={`auto-record-${event.id}`}
-                              className="text-xs font-medium cursor-pointer"
+                    {/* Scrollable Hourly Grid */}
+                    <div className="max-h-[620px] overflow-y-auto">
+                      <div
+                        className="grid grid-cols-[56px_repeat(7,minmax(0,1fr))] relative"
+                        style={{ height: `${24 * HOUR_HEIGHT_PX}px` }}
+                      >
+                        {/* Time Gutter */}
+                        <div className="border-r border-border/60 bg-muted/10">
+                          {HOURS.map((hour) => (
+                            <div
+                              key={hour}
+                              style={{ height: `${HOUR_HEIGHT_PX}px` }}
+                              className="pr-2 text-right text-[11px] text-muted-foreground relative -top-2 select-none"
                             >
-                              {t('calendar.event.autoRecord')}
-                            </Label>
-                            {isComingSoon && (
-                              <Badge
-                                variant="secondary"
-                                data-testid="auto-record-coming-soon"
-                                title={t('calendar.event.comingSoonHint')}
-                                className="text-[10px] px-1.5 py-0 font-semibold"
-                              >
-                                {t('calendar.event.comingSoon')}
-                              </Badge>
-                            )}
-                          </div>
+                              {hour > 0 ? `${String(hour).padStart(2, '0')}:00` : ''}
+                            </div>
+                          ))}
                         </div>
 
-                        <Switch
-                          id={`auto-record-${event.id}`}
-                          checked={isAvailable ? event.auto_record_enabled : false}
-                          disabled={!isAvailable}
-                          onCheckedChange={(checked) => handleToggleAutoRecord(event.id, checked)}
-                          aria-label={t('calendar.event.autoRecord')}
-                        />
+                        {/* 7 Day Columns */}
+                        {weekDays.map((day) => {
+                          const dayKey = toLocalDateKey(day);
+                          const isToday = dayKey === todayKey;
+                          const dayEvents = eventsByDay.get(dayKey) ?? [];
+                          const positioned = layoutDayEvents(dayEvents, day);
+
+                          return (
+                            <div
+                              key={dayKey}
+                              data-testid={`week-day-col-${dayKey}`}
+                              className={`relative border-r last:border-r-0 border-border/60 ${
+                                isToday ? 'bg-primary/[0.02]' : ''
+                              }`}
+                            >
+                              {/* Hour grid lines */}
+                              {HOURS.map((hour) => (
+                                <div
+                                  key={hour}
+                                  style={{ height: `${HOUR_HEIGHT_PX}px` }}
+                                  className="border-b border-border/40"
+                                />
+                              ))}
+
+                              {/* Positioned Event Blocks */}
+                              {positioned.map(({ event, topPx, heightPx, columnIndex, totalColumns }) => {
+                                const widthPct = 100 / totalColumns;
+                                const leftPct = columnIndex * widthPct;
+                                const blockStyle =
+                                  PLATFORM_EVENT_BLOCK_CLASSES[event.meeting_platform];
+
+                                return (
+                                  <button
+                                    key={event.id}
+                                    type="button"
+                                    onClick={() => setSelectedEventId(event.id)}
+                                    data-testid={`calendar-event-${event.id}`}
+                                    style={{
+                                      top: `${topPx}px`,
+                                      height: `${heightPx}px`,
+                                      left: `calc(${leftPct}% + 2px)`,
+                                      width: `calc(${widthPct}% - 4px)`,
+                                    }}
+                                    className={`absolute z-10 rounded-md border-l-4 px-2 py-1 text-left shadow-xs transition-colors overflow-hidden cursor-pointer ${blockStyle}`}
+                                  >
+                                    <div className="flex items-center justify-between gap-1">
+                                      <span className="text-xs font-semibold truncate">
+                                        {event.title}
+                                      </span>
+                                      {event.auto_record_enabled && (
+                                        <span
+                                          className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"
+                                          aria-hidden="true"
+                                        />
+                                      )}
+                                    </div>
+                                    <div className="text-[10px] opacity-80 truncate">
+                                      {formatShortTime(event.start_time, locale)}
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Month Grid View */}
+            {viewMode === 'month' && (
+              <div
+                data-testid="calendar-month-grid"
+                className="rounded-xl border border-border bg-card overflow-hidden"
+              >
+                {/* Weekday Header */}
+                <div className="grid grid-cols-7 border-b border-border bg-muted/20">
+                  {weekDays.map((day) => (
+                    <div
+                      key={day.getDay()}
+                      className="py-2 text-center text-[11px] font-semibold uppercase tracking-wider text-muted-foreground border-r last:border-r-0 border-border/60"
+                    >
+                      {day.toLocaleDateString(localeTag, { weekday: 'short' })}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Month Day Cells */}
+                <div className="grid grid-cols-7">
+                  {monthDays.map((day) => {
+                    const dayKey = toLocalDateKey(day);
+                    const isToday = dayKey === todayKey;
+                    const isCurrentMonth = day.getMonth() === currentDate.getMonth();
+                    const dayEvents = eventsByDay.get(dayKey) ?? [];
+
+                    return (
+                      <div
+                        key={dayKey}
+                        data-testid={`month-day-cell-${dayKey}`}
+                        className={`min-h-[104px] sm:min-h-[118px] p-1.5 border-b border-r border-border/60 flex flex-col gap-1 ${
+                          isToday ? 'bg-primary/[0.03]' : isCurrentMonth ? '' : 'bg-muted/20'
+                        }`}
+                      >
+                        <div className="flex justify-end">
+                          <span
+                            className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold ${
+                              isToday
+                                ? 'bg-primary text-primary-foreground'
+                                : isCurrentMonth
+                                  ? 'text-foreground'
+                                  : 'text-muted-foreground/60'
+                            }`}
+                          >
+                            {day.getDate()}
+                          </span>
+                        </div>
+
+                        <div className="space-y-1 overflow-y-auto max-h-[84px]">
+                          {dayEvents.map((event) => {
+                            const chipStyle = PLATFORM_EVENT_BLOCK_CLASSES[event.meeting_platform];
+                            return (
+                              <button
+                                key={event.id}
+                                type="button"
+                                onClick={() => setSelectedEventId(event.id)}
+                                data-testid={`calendar-event-${event.id}`}
+                                className={`w-full rounded px-1.5 py-0.5 text-left border-l-2 text-[11px] font-medium truncate transition-colors cursor-pointer ${chipStyle}`}
+                              >
+                                <span className="opacity-75 mr-1">
+                                  {formatShortTime(event.start_time, locale)}
+                                </span>
+                                <span>{event.title}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </main>
+
+      {/* Event Detail Modal */}
+      <Dialog
+        open={selectedEvent !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedEventId(null);
+        }}
+      >
+        {selectedEvent && (
+          <DialogContent data-testid="calendar-event-modal" className="sm:max-w-lg">
+            <DialogHeader className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2 pr-6">
+                <DialogTitle className="text-lg font-bold text-foreground">
+                  {selectedEvent.title}
+                </DialogTitle>
+                {selectedEvent.meeting_platform !== 'none' && (
+                  <Badge
+                    variant="outline"
+                    className={`text-[11px] font-medium ${PLATFORM_BADGE_CLASSES[selectedEvent.meeting_platform]}`}
+                  >
+                    <Video className="w-3 h-3 mr-1" />
+                    {t(`calendar.event.platform.${selectedEvent.meeting_platform}`)}
+                  </Badge>
+                )}
+              </div>
+              <DialogDescription className="text-xs text-muted-foreground flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {formatMeetingTimeRange(selectedEvent.start_time, selectedEvent.end_time, locale)}
+                </span>
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4 pt-1">
+              {/* Organizer & Attendees */}
+              <div className="space-y-1.5 text-xs text-muted-foreground">
+                {selectedEvent.organizer_email && (
+                  <div>
+                    {t('calendar.event.organizer', { email: selectedEvent.organizer_email })}
+                  </div>
+                )}
+                {typeof selectedEvent.attendees_count === 'number' && (
+                  <div className="inline-flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5" />
+                    <span>
+                      {t('calendar.event.attendeesCount', { count: selectedEvent.attendees_count })}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Description */}
+              {selectedEvent.description && (
+                <div className="rounded-lg border border-border/70 bg-muted/30 p-3 text-xs text-muted-foreground whitespace-pre-wrap">
+                  <div className="font-semibold text-foreground mb-1">
+                    {t('calendar.modal.description')}
+                  </div>
+                  {selectedEvent.description}
+                </div>
+              )}
+
+              {/* Join Meeting & Capability-Guarded Auto-Record */}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border/70">
+                {selectedEvent.meeting_url ? (
+                  <Button variant="outline" size="sm" asChild className="gap-1.5 text-xs font-semibold">
+                    <a
+                      href={selectedEvent.meeting_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-testid={`join-meeting-link-${selectedEvent.id}`}
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>{t('calendar.event.joinMeeting')}</span>
+                    </a>
+                  </Button>
+                ) : (
+                  <div />
+                )}
+
+                {selectedEvent.meeting_platform !== 'none' && (() => {
+                  const { isAvailable, isComingSoon } = getAutoRecordCapabilityStatus(
+                    selectedEvent.meeting_platform,
+                    capabilities
+                  );
+                  return (
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex items-center gap-1.5">
+                        <Label
+                          htmlFor={`auto-record-${selectedEvent.id}`}
+                          className="text-xs font-medium cursor-pointer"
+                        >
+                          {t('calendar.event.autoRecord')}
+                        </Label>
+                        {isComingSoon && (
+                          <Badge
+                            variant="secondary"
+                            data-testid="auto-record-coming-soon"
+                            title={t('calendar.event.comingSoonHint')}
+                            className="text-[10px] px-1.5 py-0 font-semibold"
+                          >
+                            {t('calendar.event.comingSoon')}
+                          </Badge>
+                        )}
+                      </div>
+                      <Switch
+                        id={`auto-record-${selectedEvent.id}`}
+                        checked={isAvailable ? selectedEvent.auto_record_enabled : false}
+                        disabled={!isAvailable}
+                        onCheckedChange={(checked) =>
+                          handleToggleAutoRecord(selectedEvent.id, checked)
+                        }
+                        aria-label={t('calendar.event.autoRecord')}
+                      />
+                    </div>
+                  );
+                })()}
+              </div>
+
+              {/* Linked Recording Card */}
+              {selectedEvent.recording_id && (
+                <div className="rounded-lg border border-primary/20 bg-primary/5 p-3.5 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-md bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                      <FileText className="w-4 h-4" />
+                    </div>
+                    <div className="text-xs font-semibold text-foreground truncate">
+                      {selectedEvent.recording_title || t('calendar.modal.linkedRecordingFallback')}
+                    </div>
+                  </div>
+                  <Button variant="default" size="sm" asChild className="shrink-0 text-xs">
+                    <Link
+                      href={`/recordings/${selectedEvent.recording_id}`}
+                      data-testid="open-transcript-link"
+                    >
+                      {t('calendar.modal.openTranscript')}
+                    </Link>
+                  </Button>
+                </div>
+              )}
+            </div>
+          </DialogContent>
+        )}
+      </Dialog>
 
       <Footer />
     </div>
