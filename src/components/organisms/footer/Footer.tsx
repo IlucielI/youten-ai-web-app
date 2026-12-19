@@ -43,8 +43,26 @@ export const Footer: React.FC<FooterProps> = ({
           </p>
         </div>
 
-        {/* Copyright */}
-        <div className="flex items-center justify-center sm:justify-end">
+        {/* Legal Links & Copyright */}
+        <div className="flex flex-wrap items-center justify-center sm:justify-end gap-4">
+          <nav aria-label="Legal" className="flex items-center gap-3 text-[11px] sm:text-xs">
+            <Link
+              href="/privacy"
+              data-testid="footer-privacy-link"
+              className="text-muted-foreground hover:text-foreground transition-colors underline-offset-4 hover:underline"
+            >
+              {t('footer.links.privacy')}
+            </Link>
+            <span className="text-border">•</span>
+            <Link
+              href="/terms"
+              data-testid="footer-terms-link"
+              className="text-muted-foreground hover:text-foreground transition-colors underline-offset-4 hover:underline"
+            >
+              {t('footer.links.terms')}
+            </Link>
+          </nav>
+          <span className="hidden sm:inline text-border">•</span>
           <p className="text-[11px] sm:text-xs text-muted-foreground/70">
             {t('footer.copyright', { year: currentYear })}
           </p>
