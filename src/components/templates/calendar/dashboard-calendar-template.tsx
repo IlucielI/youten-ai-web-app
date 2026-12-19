@@ -327,16 +327,20 @@ export const DashboardCalendarTemplate: React.FC = () => {
   const [isAddingRecording, setIsAddingRecording] = useState(false);
   const [unlinkingRecordingId, setUnlinkingRecordingId] = useState<string | null>(null);
   const weekScrollRef = useRef<HTMLDivElement | null>(null);
-  const hasScrolledToWorkingHoursRef = useRef(false);
+  const scrolledNodeRef = useRef<HTMLDivElement | null>(null);
 
   const setWeekScrollNode = useCallback((node: HTMLDivElement | null) => {
     weekScrollRef.current = node;
-    if (!node || hasScrolledToWorkingHoursRef.current) {
+    if (!node) {
+      scrolledNodeRef.current = null;
+      return;
+    }
+    if (scrolledNodeRef.current === node) {
       return;
     }
     const targetScrollTop = WORKING_HOUR_START * HOUR_HEIGHT_PX;
     node.scrollTop = targetScrollTop;
-    hasScrolledToWorkingHoursRef.current = true;
+    scrolledNodeRef.current = node;
     if (typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(() => {
         if (weekScrollRef.current === node) {
@@ -545,21 +549,22 @@ export const DashboardCalendarTemplate: React.FC = () => {
 
   useEffect(() => {
     if (viewMode !== 'week' || !isConnected) {
-      hasScrolledToWorkingHoursRef.current = false;
+      scrolledNodeRef.current = null;
       return;
     }
+    const node = weekScrollRef.current;
     if (
       !isInitialized ||
       authLoading ||
       !user ||
       isInitialLoading ||
-      hasScrolledToWorkingHoursRef.current ||
-      !weekScrollRef.current
+      !node ||
+      scrolledNodeRef.current === node
     ) {
       return;
     }
-    weekScrollRef.current.scrollTop = WORKING_HOUR_START * HOUR_HEIGHT_PX;
-    hasScrolledToWorkingHoursRef.current = true;
+    node.scrollTop = WORKING_HOUR_START * HOUR_HEIGHT_PX;
+    scrolledNodeRef.current = node;
   }, [viewMode, isInitialLoading, isConnected, isInitialized, authLoading, user]);
 
   if (!isInitialized || authLoading || !user) {
