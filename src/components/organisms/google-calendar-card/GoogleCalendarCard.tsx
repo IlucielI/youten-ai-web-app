@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import { useCalendarStore } from '@/stores/calendar.store';
+import { useMeetingBotStore } from '@/stores/meeting-bot.store';
+import { useTranslation } from '@/locales';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/atoms/card';
 import { Button } from '@/components/atoms/button';
 import { Switch } from '@/components/atoms/switch';
@@ -41,13 +43,18 @@ export const GoogleCalendarCard: React.FC = () => {
     updateSettings,
     syncNow,
   } = useCalendarStore();
+  const { capabilities, fetchCapabilities } = useMeetingBotStore();
+  const { t } = useTranslation();
 
   const [disconnectDialogOpen, setDisconnectDialogOpen] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
 
   useEffect(() => {
     void fetchStatus();
-  }, [fetchStatus]);
+    if (capabilities === null) {
+      void fetchCapabilities();
+    }
+  }, [fetchStatus, capabilities, fetchCapabilities]);
 
   const handleConnect = async () => {
     setIsConnecting(true);
@@ -97,6 +104,11 @@ export const GoogleCalendarCard: React.FC = () => {
   };
 
   const isConnected = connection?.connected;
+  const allMeetingBotsComingSoon = capabilities
+    ? (['google_meet', 'zoom', 'ms_teams'] as const).every(
+        (provider) => capabilities[provider] === 'coming_soon'
+      )
+    : false;
 
   return (
     <Card className="border-border shadow-sm">
@@ -169,20 +181,33 @@ export const GoogleCalendarCard: React.FC = () => {
             </div>
 
             {/* Auto Record Global Switch */}
-            <div className="flex items-center justify-between p-3.5 rounded-lg border border-border bg-card">
+            <div className="flex items-center justify-between gap-3 p-3.5 rounded-lg border border-border bg-card">
               <div className="space-y-0.5">
-                <Label htmlFor="auto-record-toggle" className="text-xs font-semibold cursor-pointer">
-                  Auto-record scheduled meetings
-                </Label>
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="auto-record-toggle" className="text-xs font-semibold cursor-pointer">
+                    Auto-record scheduled meetings
+                  </Label>
+                  {allMeetingBotsComingSoon && (
+                    <Badge
+                      variant="secondary"
+                      data-testid="google-calendar-auto-record-coming-soon"
+                      className="text-[10px] px-1.5 py-0 font-semibold"
+                    >
+                      {t('calendar.card.comingSoonBadge')}
+                    </Badge>
+                  )}
+                </div>
                 <p className="text-[11px] text-muted-foreground">
-                  Automatically dispatch the voice bot to join meetings you have accepted.
+                  {allMeetingBotsComingSoon
+                    ? t('calendar.card.comingSoonNote')
+                    : 'Automatically dispatch the voice bot to join meetings you have accepted.'}
                 </p>
               </div>
               <Switch
                 id="auto-record-toggle"
-                checked={connection?.is_auto_record_enabled ?? true}
+                checked={allMeetingBotsComingSoon ? false : (connection?.is_auto_record_enabled ?? true)}
                 onCheckedChange={handleToggleAutoRecord}
-                disabled={isUpdatingSettings}
+                disabled={isUpdatingSettings || allMeetingBotsComingSoon}
               />
             </div>
 

@@ -35,8 +35,9 @@ export interface CalendarEventDTO {
   end_time: string;
   scheduled_dispatch_at: string;
   meeting_url: string;
-  meeting_platform: 'google_meet' | 'zoom' | 'ms_teams' | 'none';
+  meeting_platform: 'google_meet' | 'zoom' | 'ms_teams' | 'discord' | 'none';
   organizer_email?: string;
+  attendees_count?: number;
   user_response_status: 'accepted' | 'tentative' | 'declined';
   auto_record_enabled: boolean;
   dispatch_status: 'PENDING' | 'DISPATCHING' | 'DISPATCHED' | 'SKIPPED_MANUAL' | 'SKIPPED_QUOTA' | 'FAILED';
