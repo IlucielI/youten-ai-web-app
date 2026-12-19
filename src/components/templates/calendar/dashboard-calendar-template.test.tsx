@@ -776,6 +776,61 @@ describe('DashboardCalendarTemplate', () => {
     });
   });
 
+  it('auto-scrolls Week View to 08:00 (384px) after authLoading resolves to an authenticated user', async () => {
+    vi.mocked(useAuthStore).mockReturnValue({
+      user: null,
+      isInitialized: false,
+      isLoading: true,
+      fetchUser: fetchUserMock,
+      logout: logoutMock,
+      setUser: vi.fn(),
+      reset: vi.fn(),
+    });
+
+    vi.mocked(useCalendarStore).mockReturnValue({
+      connection: {
+        connected: true,
+        google_email: 'bayu@gmail.com',
+        is_auto_record_enabled: true,
+        lead_time_minutes: 2,
+        status: 'connected',
+      },
+      events: mockEvents,
+      totalEvents: 3,
+      isLoadingStatus: false,
+      isLoadingEvents: false,
+      isSyncing: false,
+      isUpdatingSettings: false,
+      error: null,
+      fetchStatus: fetchStatusMock,
+      fetchEvents: fetchEventsMock,
+      syncNow: syncNowMock,
+      toggleAutoRecord: toggleAutoRecordMock,
+      clearError: clearErrorMock,
+    } as never);
+
+    const { rerender } = render(<DashboardCalendarTemplate />);
+
+    expect(screen.getByTestId('calendar-auth-loading')).toBeInTheDocument();
+    expect(screen.queryByTestId('calendar-week-scroll')).not.toBeInTheDocument();
+
+    vi.mocked(useAuthStore).mockReturnValue({
+      user: mockUser as never,
+      isInitialized: true,
+      isLoading: false,
+      fetchUser: fetchUserMock,
+      logout: logoutMock,
+      setUser: vi.fn(),
+      reset: vi.fn(),
+    });
+
+    rerender(<DashboardCalendarTemplate />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('calendar-week-scroll').scrollTop).toBe(384);
+    });
+  });
+
   it('applies muted background only to non-working hours (< 8 or >= 17) in Week View', () => {
     vi.mocked(useCalendarStore).mockReturnValue({
       connection: {
