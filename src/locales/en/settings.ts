@@ -9,6 +9,8 @@ export const enSettings: typeof idSettings = {
   },
   tabs: {
     profile: 'Profile & Quota',
+    workspaces: 'Workspace',
+    integrations: 'Integrations',
     security: 'Security & Password',
   },
   profile: {

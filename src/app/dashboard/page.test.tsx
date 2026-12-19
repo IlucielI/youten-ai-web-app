@@ -524,5 +524,41 @@ describe('DashboardPage', () => {
 
     expect(useWorkspaceStore.getState().activeFolderId).toBeNull();
   });
+
+  it('renders Calendar quick-link button pointing to /dashboard/calendar', async () => {
+    vi.spyOn(apiClient, 'apiFetch').mockImplementation(async (url: string) => {
+      if (url === '/api/auth/me') {
+        const res: ApiResponse<UserProfileResponse> = {
+          status: 'success',
+          code: 'SUCCESS',
+          message: 'OK',
+          data: mockUser,
+          timestamp: new Date().toISOString(),
+        };
+        return res as unknown as ApiResponse<never>;
+      }
+      const res: PaginatedResponse<RecordingListItemDTO> = {
+        status: 'success',
+        code: 'SUCCESS',
+        message: 'OK',
+        data: mockRecordings,
+        pagination: {
+          page: 1,
+          limit: 12,
+          totalItems: 2,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPrevPage: false,
+        },
+        timestamp: new Date().toISOString(),
+      };
+      return res as unknown as ApiResponse<never>;
+    });
+
+    render(<DashboardPage />);
+
+    const calendarLink = await screen.findByTestId('dashboard-calendar-link');
+    expect(calendarLink).toHaveAttribute('href', '/dashboard/calendar');
+  });
 });
 

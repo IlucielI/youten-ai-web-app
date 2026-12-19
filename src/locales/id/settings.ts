@@ -7,6 +7,8 @@ export const idSettings = {
   },
   tabs: {
     profile: 'Profil & Kuota',
+    workspaces: 'Workspace',
+    integrations: 'Integrasi',
     security: 'Keamanan & Kata Sandi',
   },
   profile: {

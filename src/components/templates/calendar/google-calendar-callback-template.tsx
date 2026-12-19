@@ -31,7 +31,7 @@ export const GoogleCalendarCallbackTemplate: React.FC = () => {
               <div className="p-3 bg-destructive/10 text-destructive text-sm rounded-lg text-left">
                 {errorMessage}
               </div>
-              <Button onClick={() => router.push('/settings')} className="w-full">
+              <Button onClick={() => router.push('/settings?tab=integrations')} className="w-full">
                 Back to Settings
               </Button>
             </>

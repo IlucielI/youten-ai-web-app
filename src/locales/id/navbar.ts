@@ -12,6 +12,7 @@ export const idNavbar = {
   },
   userMenu: {
     dashboard: 'Dashboard',
+    calendar: 'Kalender',
     aiUsage: 'Penggunaan AI',
     settings: 'Pengaturan',
     logout: 'Keluar',

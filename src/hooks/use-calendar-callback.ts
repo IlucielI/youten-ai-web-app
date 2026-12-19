@@ -39,7 +39,7 @@ export function useCalendarCallback() {
         setStatus('success');
         toast.success('Google Calendar successfully connected!');
         setTimeout(() => {
-          router.push('/settings');
+          router.push('/settings?tab=integrations');
         }, 1500);
       })
       .catch((err: unknown) => {

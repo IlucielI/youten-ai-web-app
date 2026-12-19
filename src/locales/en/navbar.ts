@@ -14,6 +14,7 @@ export const enNavbar: typeof idNavbar = {
   },
   userMenu: {
     dashboard: 'Dashboard',
+    calendar: 'Calendar',
     aiUsage: 'AI Usage',
     settings: 'Settings',
     logout: 'Logout',

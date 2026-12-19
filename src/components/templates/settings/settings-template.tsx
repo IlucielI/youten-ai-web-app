@@ -15,6 +15,7 @@ import {
   EyeOff,
   UploadCloud,
   Users,
+  Calendar,
 } from 'lucide-react';
 import { Button } from '@/components/atoms/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/atoms/card';
@@ -23,6 +24,7 @@ import { Label } from '@/components/atoms/label';
 import { Progress } from '@/components/atoms/progress';
 import { Navbar } from '@/components/organisms/navbar';
 import { WorkspaceSettingsTab } from '@/components/organisms/workspace-settings-tab';
+import { GoogleCalendarCard } from '@/components/organisms/google-calendar-card/GoogleCalendarCard';
 import { Footer } from '@/components/organisms/footer';
 import { useSettingsProfile } from '@/hooks/use-settings-profile';
 import { useMeetingBotStore } from '@/stores/meeting-bot.store';
@@ -146,7 +148,21 @@ export const SettingsTemplate: React.FC = () => {
             )}
           >
             <Users className="w-4 h-4" />
-            <span>Workspace</span>
+            <span>{t('settings.tabs.workspaces')}</span>
+          </button>
+          <button
+            type="button"
+            data-testid="tab-integrations"
+            onClick={() => setActiveTab('integrations')}
+            className={cn(
+              'flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition-all -mb-px cursor-pointer',
+              activeTab === 'integrations'
+                ? 'border-primary text-primary bg-primary/10 rounded-t-lg'
+                : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border'
+            )}
+          >
+            <Calendar className="w-4 h-4" />
+            <span>{t('settings.tabs.integrations')}</span>
           </button>
         </div>
 
@@ -432,6 +448,13 @@ export const SettingsTemplate: React.FC = () => {
         {activeTab === 'workspaces' && (
           <div className="space-y-6">
             <WorkspaceSettingsTab />
+          </div>
+        )}
+
+        {/* Tab 4: Integrations */}
+        {activeTab === 'integrations' && (
+          <div className="max-w-2xl mx-auto space-y-6" data-testid="integrations-tab-content">
+            <GoogleCalendarCard />
           </div>
         )}
       </main>
