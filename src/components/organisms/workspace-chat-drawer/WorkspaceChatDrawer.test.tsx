@@ -33,5 +33,37 @@ describe('WorkspaceChatDrawer', () => {
 
     expect(useWorkspaceChatStore.getState().isOpen).toBe(false);
   });
+
+  it('renders assistant messages and streaming content as formatted Markdown while keeping user messages plain text', () => {
+    useWorkspaceChatStore.setState({
+      isOpen: true,
+      scope: { type: 'workspace' },
+      messages: [
+        {
+          id: 'u1',
+          session_id: 's1',
+          role: 'user',
+          content: '**not bold user**',
+          created_at: new Date().toISOString(),
+        },
+        {
+          id: 'a1',
+          session_id: 's1',
+          role: 'assistant',
+          content: '## Ringkasan Rapat\n\n- **Poin utama**: Selesai.',
+          created_at: new Date().toISOString(),
+        },
+      ],
+      isStreaming: true,
+      streamingContent: '**Sedang** memproses...',
+    });
+
+    render(<WorkspaceChatDrawer />);
+
+    expect(screen.getByText('**not bold user**')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Ringkasan Rapat' })).toBeInTheDocument();
+    expect(screen.getByText('Poin utama').tagName).toBe('STRONG');
+    expect(screen.getByText('Sedang').tagName).toBe('STRONG');
+  });
 });
 
