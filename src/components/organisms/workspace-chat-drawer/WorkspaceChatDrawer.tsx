@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { useWorkspaceChatStore } from '@/stores/workspace-chat.store';
+import { ChatMarkdown } from '@/components/molecules/chat-markdown';
 import { CitationCard } from '@/components/molecules/citation-card';
 import {
   Bot,
@@ -281,13 +282,13 @@ export function WorkspaceChatDrawer() {
                 <div className="space-y-2 flex-1 min-w-0">
                   <div
                     className={cn(
-                      'rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap',
+                      'rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed',
                       msg.role === 'user'
-                        ? 'bg-primary text-primary-foreground rounded-tr-none'
+                        ? 'bg-primary text-primary-foreground rounded-tr-none whitespace-pre-wrap'
                         : 'bg-muted/80 text-foreground rounded-tl-none border border-border/50'
                     )}
                   >
-                    {msg.content}
+                    {msg.role === 'user' ? msg.content : <ChatMarkdown content={msg.content} />}
                   </div>
 
                   {msg.citations && msg.citations.length > 0 && (
@@ -312,8 +313,10 @@ export function WorkspaceChatDrawer() {
                   <Bot className="h-3.5 w-3.5" />
                 </div>
                 <div className="space-y-2 flex-1 min-w-0">
-                  <div className="rounded-2xl rounded-tl-none bg-muted/80 border border-border/50 px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap">
-                    {streamingContent || (
+                  <div className="rounded-2xl rounded-tl-none bg-muted/80 border border-border/50 px-3.5 py-2.5 text-xs leading-relaxed">
+                    {streamingContent.trim() ? (
+                      <ChatMarkdown content={streamingContent} />
+                    ) : (
                       <span className="flex items-center gap-1.5 text-muted-foreground">
                         <Loader2 className="h-3 w-3 animate-spin text-primary" />
                         Searching across meeting transcripts...

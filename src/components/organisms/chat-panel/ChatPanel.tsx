@@ -1,13 +1,15 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import { useChatStore } from '@/stores/chat.store';
 import { usePlayerStore } from '@/stores/player.store';
 import { ChatChips } from '@/components/molecules/chat-chips';
+import {
+  ChatMarkdown,
+  linkifyTimestamps,
+  safeUrlTransform,
+} from '@/components/molecules/chat-markdown';
 import { CitationBadge } from '@/components/atoms/citation-badge';
-import { parseTimestamp } from '@/lib/time';
 import { Button } from '@/components/atoms/button';
 import { Textarea } from '@/components/atoms/textarea';
 import {
@@ -34,42 +36,7 @@ export interface ChatPanelProps {
   className?: string;
 }
 
-/**
- * Transforms timestamp patterns like [01:06] or [01:06 - 01:24] into special markdown links
- * e.g. [01:06](timestamp:01:06?label=%5B01%3A06%5D) or [01:06 - 01:24](timestamp:01:06?label=%5B01%3A06+-+01%3A24%5D)
- * while preserving code fences and inline code.
- */
-export function linkifyTimestamps(content: string): string {
-  if (!content) return '';
-
-  const codeBlocks: string[] = [];
-  const placeholder = (idx: number) => `___CODE_BLOCK_${idx}___`;
-
-  // Protect code blocks and inline code from timestamp substitution
-  let preserved = content.replace(/(```[\s\S]*?```|`[^`\n]+`)/g, (match) => {
-    codeBlocks.push(match);
-    return placeholder(codeBlocks.length - 1);
-  });
-
-  const timestampRegex = /\[(\d{1,2}:\d{2}(?::\d{2})?)(?:\s*-\s*(\d{1,2}:\d{2}(?::\d{2})?))?\](?!\()/g;
-
-  preserved = preserved.replace(timestampRegex, (fullMatch, startTimeStr, endTimeStr) => {
-    const label = fullMatch.slice(1, -1).trim();
-    const endQuery = endTimeStr ? `&end=${encodeURIComponent(endTimeStr)}` : '';
-    return `[${label}](timestamp:${startTimeStr}?label=${encodeURIComponent(fullMatch)}${endQuery})`;
-  });
-
-  return preserved.replace(/___CODE_BLOCK_(\d+)___/g, (_, idx) => codeBlocks[Number(idx)] || '');
-}
-
-/**
- * Sanitizes URLs in markdown while preserving custom timestamp: protocols.
- */
-export function safeUrlTransform(url: string): string {
-  if (url.startsWith('timestamp:')) return url;
-  if (/^(https?|mailto|tel):/i.test(url) || url.startsWith('/') || url.startsWith('#')) return url;
-  return '';
-}
+export { linkifyTimestamps, safeUrlTransform };
 
 /**
  * Parses markdown message content (including bold, italics, lists, code) and renders
@@ -77,96 +44,7 @@ export function safeUrlTransform(url: string): string {
  */
 export function renderMessageContent(content: string, onSeek?: (timestamp: number) => void) {
   if (!content) return null;
-
-  const processed = linkifyTimestamps(content);
-
-  return (
-    <div className="prose prose-xs dark:prose-invert max-w-none text-foreground leading-relaxed font-sans break-words space-y-1.5 [&>p]:mb-1.5 [&>p:last-child]:mb-0">
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        urlTransform={safeUrlTransform}
-        components={{
-          a: ({ href, children }) => {
-            if (href?.startsWith('timestamp:')) {
-              const url = href.replace('timestamp:', '');
-              const [timePart, queryPart] = url.split('?');
-              const startSeconds = timePart.includes(':')
-                ? parseTimestamp(timePart)
-                : Number(timePart) || 0;
-
-              let label: string | undefined;
-              if (queryPart) {
-                const params = new URLSearchParams(queryPart);
-                label = params.get('label') || undefined;
-              }
-              const displayLabel =
-                label || (typeof children === 'string' ? `[${children}]` : undefined);
-
-              return (
-                <CitationBadge
-                  timestamp={startSeconds}
-                  label={displayLabel}
-                  onClick={onSeek}
-                  className="mx-0.5 inline-flex align-middle"
-                />
-              );
-            }
-            return (
-              <a
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-primary underline hover:text-primary/80"
-              >
-                {children}
-              </a>
-            );
-          },
-          p: ({ children }) => (
-            <p className="leading-relaxed mb-1.5 last:mb-0">{children}</p>
-          ),
-          strong: ({ children }) => (
-            <strong className="font-semibold text-foreground">{children}</strong>
-          ),
-          em: ({ children }) => (
-            <em className="italic text-foreground/90">{children}</em>
-          ),
-          ul: ({ children }) => (
-            <ul className="list-disc list-outside pl-4 space-y-1 my-1 marker:text-primary/70">{children}</ul>
-          ),
-          ol: ({ children }) => (
-            <ol className="list-decimal list-outside pl-4 space-y-1 my-1 marker:text-primary/70">{children}</ol>
-          ),
-          li: ({ children }) => (
-            <li className="leading-relaxed">{children}</li>
-          ),
-          code: ({ children, className }) => {
-            const isInline = !className?.includes('language-');
-            if (isInline) {
-              return (
-                <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground border border-border/40">
-                  {children}
-                </code>
-              );
-            }
-            return <code className={className}>{children}</code>;
-          },
-          pre: ({ children }) => (
-            <pre className="rounded-lg bg-muted/80 p-2 my-1.5 overflow-x-auto text-[11px] font-mono border border-border/50">
-              {children}
-            </pre>
-          ),
-          blockquote: ({ children }) => (
-            <blockquote className="border-l-2 border-primary/60 pl-2.5 italic my-1 text-muted-foreground">
-              {children}
-            </blockquote>
-          ),
-        }}
-      >
-        {processed}
-      </ReactMarkdown>
-    </div>
-  );
+  return <ChatMarkdown content={content} onSeek={onSeek} enableTimestampBadges />;
 }
 
 export function ChatPanel({
