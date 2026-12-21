@@ -844,7 +844,7 @@ export const UsageDashboard: React.FC = () => {
                 <div className="flex items-center justify-between pt-2 border-t border-border">
                   <span className="text-xs text-muted-foreground">
                     {t('usage.pagination.showing', {
-                      page: pagination.page,
+                      page: pagination.current_page ?? pagination.page ?? page,
                       totalPages: pagination.total_pages,
                       totalItems: pagination.total_items,
                     })}
