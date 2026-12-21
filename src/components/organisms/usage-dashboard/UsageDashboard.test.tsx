@@ -287,4 +287,26 @@ describe('UsageDashboard', () => {
     fireEvent.click(screen.getByTestId('currency-usd-btn'));
     expect(screen.getByTestId('kpi-estimated-cost-primary')).toHaveTextContent('$0.376');
   });
+
+  it('displays current_page from backend pagination without rendering undefined', async () => {
+    const backendPaginatedData: UserAIUsageStatsResponse = {
+      ...mockUsageData,
+      pagination: {
+        current_page: 2,
+        page_size: 20,
+        total_items: 25,
+        total_pages: 2,
+      },
+    };
+    vi.spyOn(apiClient, 'apiFetch').mockResolvedValue({
+      status: 'success',
+      data: backendPaginatedData,
+    });
+
+    render(<UsageDashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Page 2 of 2 \(25 entries\)/i)).toBeInTheDocument();
+    });
+  });
 });

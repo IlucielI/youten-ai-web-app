@@ -50,8 +50,10 @@ export interface AIUsageLogItemDTO {
 }
 
 export interface AIUsagePaginationDTO {
-  page: number;
-  limit: number;
+  current_page?: number;
+  page?: number;
+  page_size?: number;
+  limit?: number;
   total_items: number;
   total_pages: number;
 }
