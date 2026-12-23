@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { StatusPill } from '@/components/molecules/status-pill';
@@ -10,8 +10,9 @@ import { LanguageSwitcher } from '@/components/molecules/language-switcher';
 import { ThemeToggle } from '@/components/molecules/theme-toggle';
 import { YoutenLogo } from '@/components/atoms/youten-logo';
 import { useAuthStore } from '@/stores/auth.store';
+import { useUiStore } from '@/stores/ui.store';
 import { useTranslation } from '@/locales';
-import { BarChart3, Calendar, LayoutDashboard, LogOut, Settings } from 'lucide-react';
+import { BarChart3, Calendar, LayoutDashboard, LogOut, MessageSquarePlus, Settings } from 'lucide-react';
 
 export interface NavLinkItem {
   label: string;
@@ -87,6 +88,17 @@ export const Navbar: React.FC<NavbarProps> = ({
   const handleLogout = onLogoutProp !== undefined ? onLogoutProp : storeLogout;
   const hasMobileMenu = Boolean(links.length > 0 || activeUser || (showCta && effectiveCtaText));
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [mobileMenuOpen]);
+
   const userDisplayName = activeUser?.name?.trim() || t('navbar.userMenu.userFallback');
   const userDisplayEmail = activeUser?.email?.trim() || t('navbar.userMenu.verifiedAccount');
   const userInitials = userDisplayName
@@ -105,7 +117,16 @@ export const Navbar: React.FC<NavbarProps> = ({
   ];
 
   return (
-    <header className={`sticky top-0 z-40 bg-background/95 backdrop-blur-md border-b border-border/80 text-foreground transition-colors ${className}`}>
+    <>
+      {mobileMenuOpen && hasMobileMenu && (
+        <div
+          aria-hidden="true"
+          data-testid="navbar-mobile-backdrop"
+          onClick={() => setMobileMenuOpen(false)}
+          className="fixed inset-0 top-16 z-30 bg-black/40 backdrop-blur-[1px] md:hidden"
+        />
+      )}
+      <header className={`sticky top-0 z-40 bg-background/95 backdrop-blur-md border-b border-border/80 text-foreground transition-colors ${className}`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
         {/* Brand Logo */}
         <Link href={brandHref} className="flex items-center gap-2.5 group shrink-0">
@@ -156,8 +177,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
 
           {activeUser ? (
-            <div className="flex items-center gap-2" data-testid="navbar-user-section">
-              <WorkspaceSwitcher className="hidden md:flex" />
+            <div className="hidden md:flex items-center gap-2" data-testid="navbar-user-section">
+              <WorkspaceSwitcher />
               <UserNavDropdown
                 name={activeUser.name}
                 email={activeUser.email}
@@ -175,7 +196,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </Link>
           ) : null}
 
-          {/* Mobile Hamburger Button */}
+          {/* Mobile Menu Trigger (combined Avatar + Hamburger when authenticated) */}
           {hasMobileMenu ? (
             <button
               type="button"
@@ -184,8 +205,13 @@ export const Navbar: React.FC<NavbarProps> = ({
               aria-controls="navbar-mobile-menu"
               data-testid="navbar-mobile-toggle"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="md:hidden p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors cursor-pointer"
+              className="md:hidden inline-flex items-center gap-2 p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-xl border border-transparent hover:border-border transition-colors cursor-pointer"
             >
+              {activeUser && (
+                <span className="w-7 h-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-[11px] font-bold ring-2 ring-border shrink-0">
+                  {userInitials}
+                </span>
+              )}
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                 {mobileMenuOpen ? (
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -259,6 +285,18 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </Link>
                 );
               })}
+              <button
+                type="button"
+                data-testid="mobile-feedback-btn"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  useUiStore.getState().openModal('feedback');
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-semibold text-foreground hover:bg-muted transition-colors cursor-pointer"
+              >
+                <MessageSquarePlus className="w-4 h-4 shrink-0 text-muted-foreground" />
+                <span>{t('feedback.buttonLabel')}</span>
+              </button>
             </div>
           )}
 
@@ -300,5 +338,6 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       )}
     </header>
+    </>
   );
 };
