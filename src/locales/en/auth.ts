@@ -101,4 +101,17 @@ export const enAuth: typeof idAuth = {
     invalidOrExpiredToken: 'Verification link is invalid or has expired.',
     resendFailed: 'Failed to resend verification code.',
   },
+  google: {
+    continueWithGoogle: 'Continue with Google',
+    orDivider: 'or',
+    redirecting: 'Redirecting to Google...',
+    initFailed: 'Failed to start Google sign-in. Please try again.',
+    callbackLoadingTitle: 'Completing Google Sign-In...',
+    callbackLoadingDesc: 'Please wait while we verify your Google account and prepare your session.',
+    callbackErrorTitle: 'Google Sign-In Failed',
+    callbackMissingParams: 'Missing authorization code or state from Google.',
+    callbackDenied: 'Google sign-in was cancelled or denied.',
+    callbackGenericError: 'Unable to complete Google sign-in. Please try again.',
+    backToLogin: 'Back to Login',
+  },
 };

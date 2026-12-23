@@ -56,6 +56,8 @@ export const SettingsTemplate: React.FC = () => {
     setShowConfirmPassword,
     isChangingPassword,
     handleChangePassword,
+    isSettingPassword,
+    handleSetPassword,
     handleLogout,
     quotaTotal,
     quotaUsed,
@@ -306,143 +308,181 @@ export const SettingsTemplate: React.FC = () => {
         )}
 
         {/* Tab 2: Security & Password */}
-        {activeTab === 'security' && (
-          <div className="max-w-2xl mx-auto space-y-6">
-            <Card className="border-border shadow-xs bg-card text-card-foreground">
-              <CardHeader>
-                <CardTitle className="text-lg font-bold text-foreground flex items-center gap-2">
-                  <KeyRound className="w-4 h-4 text-primary" />
-                  <span>{t('settings.security.title')}</span>
-                </CardTitle>
-                <CardDescription className="text-xs text-muted-foreground">
-                  {t('settings.security.subtitle')}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <form onSubmit={handleChangePassword} className="space-y-5">
-                  {/* Current Password */}
-                  <div className="space-y-1.5">
-                    <Label htmlFor="old_password" className="text-xs font-semibold text-foreground">
-                      {t('settings.security.currentPasswordLabel')}
-                    </Label>
-                    <div className="relative">
-                      <Input
-                        id="old_password"
-                        data-testid="input-old-password"
-                        type={showOldPassword ? 'text' : 'password'}
-                        value={oldPassword}
-                        onChange={(e) => setOldPassword(e.target.value)}
-                        placeholder={t('settings.security.currentPasswordPlaceholder')}
-                        disabled={isChangingPassword}
-                        className="bg-card border-border text-foreground pr-10 focus-visible:ring-primary"
-                        required
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowOldPassword(!showOldPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-                        tabIndex={-1}
+        {activeTab === 'security' && (() => {
+          const isSetPasswordMode = user?.has_password === false;
+          const isSubmittingPassword = isSetPasswordMode ? isSettingPassword : isChangingPassword;
+
+          return (
+            <div className="max-w-2xl mx-auto space-y-6">
+              <Card className="border-border shadow-xs bg-card text-card-foreground">
+                <CardHeader>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <CardTitle className="text-lg font-bold text-foreground flex items-center gap-2">
+                      <KeyRound className="w-4 h-4 text-primary" />
+                      <span>
+                        {isSetPasswordMode ? t('settings.security.setPasswordTitle') : t('settings.security.title')}
+                      </span>
+                    </CardTitle>
+                    {(user?.google_linked || isSetPasswordMode) && (
+                      <span
+                        data-testid="google-linked-badge"
+                        className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
                       >
-                        {showOldPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>{t('settings.security.googleConnectedBadge')}</span>
+                      </span>
+                    )}
                   </div>
+                  <CardDescription className="text-xs text-muted-foreground">
+                    {isSetPasswordMode ? t('settings.security.setPasswordSubtitle') : t('settings.security.subtitle')}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <form
+                    onSubmit={isSetPasswordMode ? handleSetPassword : handleChangePassword}
+                    className="space-y-5"
+                  >
+                    {/* Current Password (hidden when setting initial password) */}
+                    {!isSetPasswordMode && (
+                      <div className="space-y-1.5">
+                        <Label htmlFor="old_password" className="text-xs font-semibold text-foreground">
+                          {t('settings.security.currentPasswordLabel')}
+                        </Label>
+                        <div className="relative">
+                          <Input
+                            id="old_password"
+                            data-testid="input-old-password"
+                            type={showOldPassword ? 'text' : 'password'}
+                            value={oldPassword}
+                            onChange={(e) => setOldPassword(e.target.value)}
+                            placeholder={t('settings.security.currentPasswordPlaceholder')}
+                            disabled={isSubmittingPassword}
+                            className="bg-card border-border text-foreground pr-10 focus-visible:ring-primary"
+                            required
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowOldPassword(!showOldPassword)}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                            tabIndex={-1}
+                          >
+                            {showOldPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
-                  {/* New Password */}
-                  <div className="space-y-1.5">
-                    <Label htmlFor="new_password" className="text-xs font-semibold text-foreground">
-                      {t('settings.security.newPasswordLabel')}
-                    </Label>
-                    <div className="relative">
-                      <Input
-                        id="new_password"
-                        data-testid="input-new-password"
-                        type={showNewPassword ? 'text' : 'password'}
-                        value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder={t('settings.security.newPasswordPlaceholder')}
-                        disabled={isChangingPassword}
-                        className="bg-card border-border text-foreground pr-10 focus-visible:ring-primary"
-                        required
-                        minLength={8}
-                        maxLength={72}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowNewPassword(!showNewPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-                        tabIndex={-1}
+                    {/* New Password */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="new_password" className="text-xs font-semibold text-foreground">
+                        {t('settings.security.newPasswordLabel')}
+                      </Label>
+                      <div className="relative">
+                        <Input
+                          id="new_password"
+                          data-testid="input-new-password"
+                          type={showNewPassword ? 'text' : 'password'}
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          placeholder={t('settings.security.newPasswordPlaceholder')}
+                          disabled={isSubmittingPassword}
+                          className="bg-card border-border text-foreground pr-10 focus-visible:ring-primary"
+                          required
+                          minLength={8}
+                          maxLength={72}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowNewPassword(!showNewPassword)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                          tabIndex={-1}
+                        >
+                          {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Confirm Password */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="confirm_password" className="text-xs font-semibold text-foreground">
+                        {t('settings.security.confirmPasswordLabel')}
+                      </Label>
+                      <div className="relative">
+                        <Input
+                          id="confirm_password"
+                          data-testid="input-confirm-password"
+                          type={showConfirmPassword ? 'text' : 'password'}
+                          value={confirmPassword}
+                          onChange={(e) => setConfirmPassword(e.target.value)}
+                          placeholder={t('settings.security.confirmPasswordPlaceholder')}
+                          disabled={isSubmittingPassword}
+                          className="bg-card border-border text-foreground pr-10 focus-visible:ring-primary"
+                          required
+                          minLength={8}
+                          maxLength={72}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                          tabIndex={-1}
+                        >
+                          {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Password Requirements Hint */}
+                    <div className="p-3.5 rounded-lg bg-muted/50 border border-border text-xs text-muted-foreground space-y-1.5">
+                      <div className="font-semibold text-foreground flex items-center gap-1.5">
+                        <AlertCircle className="w-3.5 h-3.5 text-primary" />
+                        <span>{t('settings.security.rulesTitle')}</span>
+                      </div>
+                      <ul className="list-disc list-inside space-y-0.5 text-[11px] text-muted-foreground pl-1">
+                        <li className={newPassword.length >= 8 ? 'text-emerald-500 font-medium' : ''}>
+                          {t('settings.security.ruleMinLength')}
+                        </li>
+                        <li className={/[0-9]/.test(newPassword) ? 'text-emerald-500 font-medium' : ''}>
+                          {t('settings.security.ruleNumber')}
+                        </li>
+                        {!isSetPasswordMode && (
+                          <li className={newPassword && newPassword !== oldPassword ? 'text-emerald-500 font-medium' : ''}>
+                            {t('settings.security.ruleDifferent')}
+                          </li>
+                        )}
+                      </ul>
+                    </div>
+
+                    <div className="pt-2 flex justify-end">
+                      <Button
+                        type="submit"
+                        data-testid={isSetPasswordMode ? 'button-set-password' : 'button-change-password'}
+                        disabled={
+                          isSubmittingPassword ||
+                          (!isSetPasswordMode && !oldPassword) ||
+                          !newPassword ||
+                          !confirmPassword
+                        }
+                        className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold gap-1.5 cursor-pointer"
                       >
-                        {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
+                        <KeyRound className="w-3.5 h-3.5" />
+                        <span>
+                          {isSetPasswordMode
+                            ? isSettingPassword
+                              ? t('settings.security.settingPassword')
+                              : t('settings.security.setPasswordButton')
+                            : isChangingPassword
+                              ? t('settings.security.saving')
+                              : t('settings.security.saveButton')}
+                        </span>
+                      </Button>
                     </div>
-                  </div>
-
-                  {/* Confirm Password */}
-                  <div className="space-y-1.5">
-                    <Label htmlFor="confirm_password" className="text-xs font-semibold text-foreground">
-                      {t('settings.security.confirmPasswordLabel')}
-                    </Label>
-                    <div className="relative">
-                      <Input
-                        id="confirm_password"
-                        data-testid="input-confirm-password"
-                        type={showConfirmPassword ? 'text' : 'password'}
-                        value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
-                        placeholder={t('settings.security.confirmPasswordPlaceholder')}
-                        disabled={isChangingPassword}
-                        className="bg-card border-border text-foreground pr-10 focus-visible:ring-primary"
-                        required
-                        minLength={8}
-                        maxLength={72}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-                        tabIndex={-1}
-                      >
-                        {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Password Requirements Hint */}
-                  <div className="p-3.5 rounded-lg bg-muted/50 border border-border text-xs text-muted-foreground space-y-1.5">
-                    <div className="font-semibold text-foreground flex items-center gap-1.5">
-                      <AlertCircle className="w-3.5 h-3.5 text-primary" />
-                      <span>{t('settings.security.rulesTitle')}</span>
-                    </div>
-                    <ul className="list-disc list-inside space-y-0.5 text-[11px] text-muted-foreground pl-1">
-                      <li className={newPassword.length >= 8 ? 'text-emerald-500 font-medium' : ''}>
-                        {t('settings.security.ruleMinLength')}
-                      </li>
-                      <li className={/[0-9]/.test(newPassword) ? 'text-emerald-500 font-medium' : ''}>
-                        {t('settings.security.ruleNumber')}
-                      </li>
-                      <li className={newPassword && newPassword !== oldPassword ? 'text-emerald-500 font-medium' : ''}>
-                        {t('settings.security.ruleDifferent')}
-                      </li>
-                    </ul>
-                  </div>
-
-                  <div className="pt-2 flex justify-end">
-                    <Button
-                      type="submit"
-                      data-testid="button-change-password"
-                      disabled={isChangingPassword || !oldPassword || !newPassword || !confirmPassword}
-                      className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold gap-1.5 cursor-pointer"
-                    >
-                      <KeyRound className="w-3.5 h-3.5" />
-                      <span>{isChangingPassword ? t('settings.security.saving') : t('settings.security.saveButton')}</span>
-                    </Button>
-                  </div>
-                </form>
-              </CardContent>
-            </Card>
-          </div>
-        )}
+                  </form>
+                </CardContent>
+              </Card>
+            </div>
+          );
+        })()}
 
         {/* Tab 3: Workspace & Team Collaboration */}
         {activeTab === 'workspaces' && (

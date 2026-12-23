@@ -13,6 +13,9 @@ import {
   UserProfileResponse,
   UserResponse,
   AnonTokenResponse,
+  GoogleAuthUrlResponse,
+  GoogleAuthCallbackRequest,
+  SetPasswordRequest,
 } from '../dtos';
 import { ApiResponse, BaseResponse } from '../dtos/response.dto';
 
@@ -30,4 +33,7 @@ export interface IAuthRepository {
   getMe(): Promise<ApiResponse<UserProfileResponse>>;
   updateProfile(payload: UpdateProfileRequest): Promise<ApiResponse<UserResponse>>;
   changePassword(payload: ChangePasswordRequest): Promise<BaseResponse>;
+  getGoogleAuthUrl(): Promise<ApiResponse<GoogleAuthUrlResponse>>;
+  googleAuthCallback(payload: GoogleAuthCallbackRequest): Promise<ApiResponse<AuthResponse>>;
+  setPassword(payload: SetPasswordRequest, accessToken?: string): Promise<BaseResponse>;
 }

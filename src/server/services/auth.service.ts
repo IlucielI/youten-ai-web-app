@@ -16,6 +16,9 @@ import {
   UserProfileResponse,
   UserResponse,
   AnonTokenResponse,
+  GoogleAuthUrlResponse,
+  GoogleAuthCallbackRequest,
+  SetPasswordRequest,
 } from '../dtos';
 import { ApiResponse, BaseResponse } from '../dtos/response.dto';
 
@@ -70,6 +73,18 @@ export class AuthService implements IAuthService {
 
   async changePassword(payload: ChangePasswordRequest): Promise<BaseResponse> {
     return this.authRepo.changePassword(payload);
+  }
+
+  async getGoogleAuthUrl(): Promise<ApiResponse<GoogleAuthUrlResponse>> {
+    return this.authRepo.getGoogleAuthUrl();
+  }
+
+  async googleAuthCallback(payload: GoogleAuthCallbackRequest): Promise<ApiResponse<AuthResponse>> {
+    return this.authRepo.googleAuthCallback(payload);
+  }
+
+  async setPassword(payload: SetPasswordRequest, accessToken?: string): Promise<BaseResponse> {
+    return this.authRepo.setPassword(payload, accessToken);
   }
 }
 

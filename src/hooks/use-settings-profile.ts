@@ -48,6 +48,7 @@ export function useSettingsProfile() {
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [isSettingPassword, setIsSettingPassword] = useState(false);
 
   // Session verification on mount
   useEffect(() => {
@@ -188,6 +189,59 @@ export function useSettingsProfile() {
     [oldPassword, newPassword, confirmPassword, t]
   );
 
+  // Handle Set Password (for Google OAuth users without a password)
+  const handleSetPassword = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+
+      if (newPassword.length < 8 || newPassword.length > 72) {
+        toast.error(t('settings.validation.newPasswordLength'));
+        return;
+      }
+
+      if (!/[0-9]/.test(newPassword)) {
+        toast.error(t('settings.validation.newPasswordNumber'));
+        return;
+      }
+
+      if (newPassword !== confirmPassword) {
+        toast.error(t('settings.validation.passwordMismatch'));
+        return;
+      }
+
+      setIsSettingPassword(true);
+      try {
+        const res = await apiFetch<BaseResponse>('/api/auth/set-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            new_password: newPassword,
+          }),
+        });
+
+        if (res) {
+          toast.success(t('settings.security.setPasswordSuccess'));
+          setNewPassword('');
+          setConfirmPassword('');
+          const refreshed = await useAuthStore.getState().fetchUser();
+          if (refreshed) {
+            setUser(refreshed);
+          } else {
+            setUser((prev) => (prev ? { ...prev, has_password: true } : prev));
+          }
+        } else {
+          toast.error(t('settings.security.setPasswordFailed'));
+        }
+      } catch (err) {
+        const message = err instanceof Error ? err.message : t('settings.security.setPasswordFailed');
+        toast.error(message);
+      } finally {
+        setIsSettingPassword(false);
+      }
+    },
+    [newPassword, confirmPassword, t]
+  );
+
   // Quota Metrics
   const quotaTotal = user?.daily_quota ?? 5;
   const quotaUsed = user?.quota_used_today ?? 0;
@@ -228,6 +282,8 @@ export function useSettingsProfile() {
     setShowConfirmPassword,
     isChangingPassword,
     handleChangePassword,
+    isSettingPassword,
+    handleSetPassword,
     handleLogout,
     quotaTotal,
     quotaUsed,

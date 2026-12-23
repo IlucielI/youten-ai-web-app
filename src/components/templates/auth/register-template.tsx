@@ -16,6 +16,10 @@ import { Label } from '@/components/atoms/label';
 import { Button } from '@/components/atoms/button';
 import { Alert, AlertDescription } from '@/components/atoms/alert';
 import { YoutenLogo } from '@/components/atoms/youten-logo';
+import {
+  GoogleAuthButton,
+  GoogleAuthDivider,
+} from '@/components/molecules/google-auth-button/GoogleAuthButton';
 import { useRegisterForm } from '@/hooks/use-register-form';
 
 export const RegisterTemplate: React.FC = () => {
@@ -54,6 +58,11 @@ export const RegisterTemplate: React.FC = () => {
           {t('auth.register.subtitle')}
         </CardDescription>
       </CardHeader>
+
+      <div className="mb-1">
+        <GoogleAuthButton disabled={isLoading} />
+        <GoogleAuthDivider />
+      </div>
 
       <form noValidate onSubmit={handleSubmit}>
         <CardContent className="p-0 space-y-5">

@@ -26,6 +26,8 @@ export interface UserResponse {
   max_file_size_mb?: number;
   max_file_size_mb_override?: number | null;
   email_verified: boolean;
+  has_password?: boolean;
+  google_linked?: boolean;
   created_at: string;
 }
 
@@ -43,6 +45,8 @@ export interface UserProfileResponse {
   quota_remaining: number;
   max_file_size_mb?: number;
   email_verified: boolean;
+  has_password?: boolean;
+  google_linked?: boolean;
   created_at: string;
 }
 
@@ -105,5 +109,20 @@ export interface VerifyEmailRequest {
 
 export interface ResendVerificationRequest {
   email: string;
+}
+
+export interface GoogleAuthUrlResponse {
+  auth_url: string;
+  state?: string;
+}
+
+export interface GoogleAuthCallbackRequest {
+  code: string;
+  state: string;
+  anon_token?: string;
+}
+
+export interface SetPasswordRequest {
+  new_password: string;
 }
 

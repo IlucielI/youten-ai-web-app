@@ -57,6 +57,13 @@ export const enSettings: typeof idSettings = {
     saving: 'Updating...',
     success: 'Password updated successfully!',
     failed: 'Failed to update password.',
+    googleConnectedBadge: 'Google Sign-In Connected',
+    setPasswordTitle: 'Set Password',
+    setPasswordSubtitle: 'You signed up with Google and do not have a password yet. Set a password to also sign in using your email.',
+    setPasswordButton: 'Set Password',
+    settingPassword: 'Setting Password...',
+    setPasswordSuccess: 'Password set successfully! You can now sign in with email and password.',
+    setPasswordFailed: 'Failed to set password.',
   },
   validation: {
     nameMin: 'Full name must be at least 2 characters.',

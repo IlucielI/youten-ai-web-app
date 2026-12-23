@@ -100,6 +100,18 @@ export const ResendVerificationRequestSchema = z.object({
 });
 export type ResendVerificationRequestInput = z.infer<typeof ResendVerificationRequestSchema>;
 
+export const GoogleAuthCallbackSchema = z.object({
+  code: z.string().trim().min(1, 'Authorization code is required'),
+  state: z.string().trim().min(1, 'OAuth state is required'),
+  anon_token: z.string().trim().optional(),
+});
+export type GoogleAuthCallbackInput = z.infer<typeof GoogleAuthCallbackSchema>;
+
+export const SetPasswordRequestSchema = z.object({
+  new_password: PasswordSchema,
+});
+export type SetPasswordRequestInput = z.infer<typeof SetPasswordRequestSchema>;
+
 export const UserResponseSchema = z.object({
   id: z.string().uuid(),
   email: z.string().email(),
@@ -114,6 +126,8 @@ export const UserResponseSchema = z.object({
   max_file_size_mb: z.number().int().positive().optional(),
   max_file_size_mb_override: z.number().int().positive().nullable().optional(),
   email_verified: z.boolean(),
+  has_password: z.boolean().optional(),
+  google_linked: z.boolean().optional(),
   created_at: z.string(),
 });
 export type UserResponseDto = z.infer<typeof UserResponseSchema>;
@@ -132,6 +146,8 @@ export const UserProfileResponseSchema = z.object({
   quota_remaining: z.number().int().nonnegative(),
   max_file_size_mb: z.number().int().positive().optional(),
   email_verified: z.boolean(),
+  has_password: z.boolean().optional(),
+  google_linked: z.boolean().optional(),
   created_at: z.string(),
 });
 export type UserProfileResponseDto = z.infer<typeof UserProfileResponseSchema>;
