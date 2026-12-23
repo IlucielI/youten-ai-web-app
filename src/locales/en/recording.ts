@@ -22,6 +22,7 @@ export const enRecording: typeof idRecording = {
     transcript: 'Transcript',
     chapters: 'Chapters & Highlights',
     visuals: 'Visuals',
+    contextFiles: 'Context Files',
     analytics: 'Analytics',
   },
   visuals: {

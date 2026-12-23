@@ -20,6 +20,7 @@ export const idRecording = {
     transcript: 'Transkrip',
     chapters: 'Bab & Sorotan',
     visuals: 'Visual',
+    contextFiles: 'Berkas Konteks',
     analytics: 'Analitik',
   },
   visuals: {

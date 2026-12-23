@@ -13,19 +13,21 @@ describe('RecordingTabs', () => {
     );
   };
 
-  it('renders all five tabs with labels and counts', () => {
+  it('renders all tabs with labels and counts', () => {
     renderWithTabs({
       activeTab: 'summary',
       onTabChange: vi.fn(),
       segmentsCount: 42,
       chaptersCount: 5,
       keyframesCount: 8,
+      contextFilesCount: 3,
     });
 
     expect(screen.getByTestId('tab-trigger-summary')).toBeInTheDocument();
     expect(screen.getByTestId('tab-trigger-transcript')).toHaveTextContent('(42)');
     expect(screen.getByTestId('tab-trigger-chapters')).toHaveTextContent('(5)');
     expect(screen.getByTestId('tab-trigger-visuals')).toHaveTextContent('(8)');
+    expect(screen.getByTestId('tab-trigger-context')).toHaveTextContent('(3)');
     expect(screen.getByTestId('tab-trigger-analytics')).toBeInTheDocument();
   });
 
@@ -47,5 +49,8 @@ describe('RecordingTabs', () => {
 
     fireEvent.click(screen.getByTestId('tab-trigger-visuals'));
     expect(handleTabChange).toHaveBeenCalledWith('visuals');
+
+    fireEvent.click(screen.getByTestId('tab-trigger-context'));
+    expect(handleTabChange).toHaveBeenCalledWith('context');
   });
 });

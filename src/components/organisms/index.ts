@@ -21,3 +21,4 @@ export * from './workspace-settings-tab';
 export * from './transcript-canvas';
 export * from './visual-keyframes-gallery';
 export * from './usage-dashboard';
+export * from './context-files-panel';

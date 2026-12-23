@@ -7,12 +7,19 @@ import {
   UserCheck,
   ListOrdered,
   Images,
+  Paperclip,
   BarChart3,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/locales';
 
-export type RecordingTabKey = 'summary' | 'transcript' | 'chapters' | 'visuals' | 'analytics';
+export type RecordingTabKey =
+  | 'summary'
+  | 'transcript'
+  | 'chapters'
+  | 'visuals'
+  | 'context'
+  | 'analytics';
 
 export interface RecordingTabsProps {
   activeTab: RecordingTabKey;
@@ -20,6 +27,7 @@ export interface RecordingTabsProps {
   segmentsCount?: number;
   chaptersCount?: number;
   keyframesCount?: number;
+  contextFilesCount?: number;
   className?: string;
 }
 
@@ -28,6 +36,7 @@ export function RecordingTabs({
   segmentsCount,
   chaptersCount,
   keyframesCount,
+  contextFilesCount,
   className,
 }: RecordingTabsProps) {
   const { t } = useTranslation();
@@ -86,6 +95,21 @@ export function RecordingTabs({
         <span>
           {t('recording.tabs.visuals')}
           {typeof keyframesCount === 'number' && keyframesCount > 0 ? ` (${keyframesCount})` : ''}
+        </span>
+      </TabsTrigger>
+
+      <TabsTrigger
+        value="context"
+        data-testid="tab-trigger-context"
+        onClick={() => onTabChange('context')}
+        className="flex items-center gap-2 text-xs font-semibold px-3.5 py-1.5 shrink-0"
+      >
+        <Paperclip className="w-3.5 h-3.5" />
+        <span>
+          {t('recording.tabs.contextFiles')}
+          {typeof contextFilesCount === 'number' && contextFilesCount > 0
+            ? ` (${contextFilesCount})`
+            : ''}
         </span>
       </TabsTrigger>
 
