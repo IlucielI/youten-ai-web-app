@@ -116,12 +116,29 @@ describe('Navbar Component', () => {
     const dashboardLink = mobileMenu.querySelector('a[href="/dashboard"]');
     const usageLink = mobileMenu.querySelector('a[href="/dashboard/usage"]');
     const settingsLink = mobileMenu.querySelector('a[href="/settings"]');
+    const feedbackBtn = screen.getByTestId('mobile-feedback-btn');
     expect(dashboardLink).toBeInTheDocument();
     expect(calendarLink).toBeInTheDocument();
     expect(usageLink).toBeInTheDocument();
     expect(settingsLink).toBeInTheDocument();
+    expect(feedbackBtn).toBeInTheDocument();
 
-    const mobileLogoutBtn = mobileMenu.querySelector('button[class*="text-destructive"]');
+    // Desktop user section is hidden on mobile (< md) to avoid duplicate menus
+    expect(screen.getByTestId('navbar-user-section').className).toContain('hidden md:flex');
+
+    // Clicking backdrop closes mobile drawer
+    fireEvent.click(screen.getByTestId('navbar-mobile-backdrop'));
+    expect(screen.queryByTestId('navbar-mobile-menu')).not.toBeInTheDocument();
+
+    // Re-open and test Escape key closes drawer
+    fireEvent.click(toggle);
+    expect(screen.getByTestId('navbar-mobile-menu')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('navbar-mobile-menu')).not.toBeInTheDocument();
+
+    // Re-open and test logout
+    fireEvent.click(toggle);
+    const mobileLogoutBtn = screen.getByTestId('navbar-mobile-menu').querySelector('button[class*="text-destructive"]');
     expect(mobileLogoutBtn).toBeInTheDocument();
     fireEvent.click(mobileLogoutBtn!);
     expect(handleLogout).toHaveBeenCalledTimes(1);
