@@ -16,6 +16,38 @@ export const idDocuments = {
     processingDescription: 'AI sedang mengekstrak teks dan menyusun ringkasan dokumen Anda.',
     failedTitle: 'Pemrosesan dokumen gagal',
     notFound: 'Dokumen tidak ditemukan.',
+    delete: 'Hapus',
+    deleting: 'Menghapus...',
+    deleteConfirmTitle: 'Hapus Dokumen?',
+    deleteConfirmDescription: 'Dokumen ini beserta ringkasan dan riwayat chat akan dihapus secara permanen.',
+    deleteConfirmButton: 'Ya, Hapus',
+    deleteSuccess: 'Dokumen berhasil dihapus.',
+    deleteError: 'Gagal menghapus dokumen.',
+    regenerate: 'Buat Ulang Ringkasan',
+    searchExtractedPlaceholder: 'Cari dalam teks terekstrak...',
+    noSearchResults: 'Tidak ada bagian yang cocok dengan pencarian Anda.',
+    sectionLabel: 'Bagian {number}',
+    sectionsCount: '{count} bagian',
+    askAiSection: 'Tanya AI',
+    askAiSectionPrompt: 'Jelaskan bagian dokumen ini:\n"{text}"',
+    pipelineSteps: {
+      extracting: {
+        title: 'Ekstraksi Teks',
+        description: 'Membaca dan mengekstrak isi teks dari berkas dokumen',
+      },
+      summarizing: {
+        title: 'Ringkasan AI',
+        description: 'Menyusun ringkasan terstruktur dan poin utama dokumen',
+      },
+      indexing: {
+        title: 'Pengindeksan Semantik',
+        description: 'Menyiapkan indeks vektor untuk Tanya AI',
+      },
+      completed: {
+        title: 'Selesai',
+        description: 'Dokumen, teks terekstrak, dan ringkasan siap ditinjau',
+      },
+    },
   },
   contextFiles: {
     title: 'Berkas Konteks',

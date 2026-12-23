@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Clock, Calendar, Share2, Sparkles } from 'lucide-react';
+import { ArrowLeft, Clock, Calendar, FileText, Share2, Sparkles } from 'lucide-react';
 import { Badge } from '@/components/atoms/badge';
 import { Button } from '@/components/atoms/button';
 import { ExportMenu } from '@/components/molecules/export-menu';
@@ -31,6 +31,8 @@ export interface RecordingHeaderProps {
   isChatOpen?: boolean;
   onToggleChat?: () => void;
   rightSlot?: React.ReactNode;
+  isDocument?: boolean;
+  mimeType?: string | null;
   className?: string;
   onUpgradePrompt?: () => void;
 }
@@ -55,6 +57,8 @@ export function RecordingHeader({
   isChatOpen = false,
   onToggleChat,
   rightSlot,
+  isDocument = false,
+  mimeType,
   className,
   onUpgradePrompt,
 }: RecordingHeaderProps) {
@@ -98,10 +102,24 @@ export function RecordingHeader({
               {selectedTemplate}
             </Badge>
 
-            <Badge variant="secondary" className="text-xs font-mono flex items-center gap-1">
-              <Clock className="w-3 h-3 text-muted-foreground" />
-              <span>{formatTime(durationSeconds)}</span>
-            </Badge>
+            {isDocument ? (
+              <>
+                <Badge variant="secondary" className="text-xs font-medium flex items-center gap-1">
+                  <FileText className="w-3 h-3" />
+                  <span>{t('documents.detail.badge')}</span>
+                </Badge>
+                {mimeType && (
+                  <Badge variant="outline" className="text-xs font-mono">
+                    {mimeType}
+                  </Badge>
+                )}
+              </>
+            ) : (
+              <Badge variant="secondary" className="text-xs font-mono flex items-center gap-1">
+                <Clock className="w-3 h-3 text-muted-foreground" />
+                <span>{formatTime(durationSeconds)}</span>
+              </Badge>
+            )}
 
             <div className="flex items-center gap-1 text-xs text-muted-foreground">
               <Calendar className="w-3.5 h-3.5" />

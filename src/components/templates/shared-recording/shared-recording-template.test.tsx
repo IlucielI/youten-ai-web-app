@@ -5,6 +5,7 @@ import { SharedRecordingTemplate } from './shared-recording-template';
 import { useSharedRecording } from '@/hooks/use-shared-recording';
 import type { RecordingTabKey } from '@/components/molecules/recording-tabs';
 import type { VideoKeyframeDTO } from '@/server/dtos/recording.dto';
+import { ItemType } from '@/server/constants/recording.constant';
 
 vi.mock('@/hooks/use-shared-recording', () => ({
   useSharedRecording: vi.fn(),
@@ -113,5 +114,78 @@ describe('SharedRecordingTemplate visuals integration', () => {
 
     fireEvent.click(screen.getByTestId('keyframe-seek-btn-kf-share-1'));
     expect(seekMock).toHaveBeenCalledWith(75);
+  });
+
+  it('adapts UI for shared DOCUMENT items: hides AudioPlayer and recording tabs, renders DocumentTextViewer', () => {
+    vi.mocked(useSharedRecording).mockImplementation(() => {
+      const [activeTab, setActiveTab] = useState<RecordingTabKey | 'extracted_text'>('summary');
+      return {
+        token: 'tok-doc',
+        recording: {
+          id: 'doc-shared-1',
+          title: 'Shared Architecture PDF',
+          selected_template: 'GENERAL',
+          item_type: ItemType.DOCUMENT,
+          mime_type: 'application/pdf',
+          duration_seconds: 0,
+          created_at: '2026-01-01T00:00:00Z',
+          segments: [
+            {
+              id: 'doc-seg-1',
+              speaker_label: 'Page 1',
+              speaker_name: 'Page 1',
+              start_time: 0,
+              end_time: 0,
+              text: 'Document executive overview content.',
+              sequence_order: 1,
+            },
+          ],
+          chapters: [],
+          highlights: [],
+        },
+        isLoading: false,
+        errorMessage: null,
+        keyframes: [],
+        isKeyframesLoading: false,
+        currentUser: null,
+        handleLogout: vi.fn(),
+        activeTab,
+        setActiveTab,
+        isExportOpen: false,
+        setIsExportOpen: vi.fn(),
+        isChatOpen: false,
+        setIsChatOpen: vi.fn(),
+        transcriptSearch: '',
+        setTranscriptSearch: vi.fn(),
+        summaryData: {
+          id: 'sum-doc-1',
+          version: 1,
+          template_category: 'GENERAL',
+          markdown_content: '## Summary',
+          structured_data: {},
+          is_active: true,
+          created_at: '2026-01-01T00:00:00Z',
+        },
+        filteredSegments: [],
+        speakerLabels: {},
+        currentTime: 0,
+        seek: vi.fn(),
+        handleExport: vi.fn(),
+        handleSendMessage: vi.fn(),
+        handleAskAiFromTranscript: vi.fn(),
+        t: (key: string) => key,
+      } as unknown as ReturnType<typeof useSharedRecording>;
+    });
+
+    render(<SharedRecordingTemplate token="tok-doc" />);
+
+    expect(screen.queryByTestId('mock-audio-player')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('recording-tabs-list')).not.toBeInTheDocument();
+    expect(screen.getByTestId('shared-document-tabs-list')).toBeInTheDocument();
+    expect(screen.getByTestId('mock-summary-viewer')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('tab-trigger-extracted-text'));
+    expect(screen.getByTestId('shared-document-extracted-text-tab-content')).toBeInTheDocument();
+    expect(screen.getByTestId('document-section-card-doc-seg-1')).toBeInTheDocument();
   });
 });
