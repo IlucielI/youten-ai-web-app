@@ -18,6 +18,38 @@ export const enDocuments: typeof idDocuments = {
     processingDescription: 'AI is extracting text and generating a summary for your document.',
     failedTitle: 'Document processing failed',
     notFound: 'Document not found.',
+    delete: 'Delete',
+    deleting: 'Deleting...',
+    deleteConfirmTitle: 'Delete Document?',
+    deleteConfirmDescription: 'This document along with its summaries and chat history will be permanently deleted.',
+    deleteConfirmButton: 'Yes, Delete',
+    deleteSuccess: 'Document deleted successfully.',
+    deleteError: 'Failed to delete document.',
+    regenerate: 'Regenerate Summary',
+    searchExtractedPlaceholder: 'Search extracted text...',
+    noSearchResults: 'No sections match your search.',
+    sectionLabel: 'Section {number}',
+    sectionsCount: '{count} sections',
+    askAiSection: 'Ask AI',
+    askAiSectionPrompt: 'Explain this section of the document:\n"{text}"',
+    pipelineSteps: {
+      extracting: {
+        title: 'Text Extraction',
+        description: 'Reading and extracting text content from the document file',
+      },
+      summarizing: {
+        title: 'AI Summarization',
+        description: 'Synthesizing structured summary and key takeaways',
+      },
+      indexing: {
+        title: 'Semantic Indexing',
+        description: 'Building semantic vector index for Ask AI',
+      },
+      completed: {
+        title: 'Completed',
+        description: 'Document, extracted text, and summary ready for review',
+      },
+    },
   },
   contextFiles: {
     title: 'Context Files',

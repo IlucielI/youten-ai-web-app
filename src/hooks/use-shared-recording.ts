@@ -7,7 +7,7 @@ import { ApiResponse } from '@/server/dtos/response.dto';
 import type { SharedRecordingResponse, VideoKeyframeDTO } from '@/server/dtos/recording.dto';
 import type { ChatMessageResponseDto } from '@/server/schemas/chat.schema';
 import { ChatRole } from '@/server/constants';
-import { ExportFormat } from '@/server/constants/recording.constant';
+import { ExportFormat, ItemType } from '@/server/constants/recording.constant';
 import { exportRecordingFile } from '@/lib/export-recording';
 import { useRecordingChatStream } from '@/hooks/use-recording-chat-stream';
 import { RecordingTabKey } from '@/components/molecules/recording-tabs';
@@ -36,7 +36,7 @@ export function useSharedRecording({ token }: UseSharedRecordingOptions) {
   const handleLogout = useAuthStore((state) => state.logout);
 
   // Active Main Tab & Export state
-  const [activeTab, setActiveTab] = useState<RecordingTabKey>('summary');
+  const [activeTab, setActiveTab] = useState<RecordingTabKey | 'extracted_text'>('summary');
   const [isExportOpen, setIsExportOpen] = useState<boolean>(false);
 
   // Transcript Search Filter
@@ -79,7 +79,7 @@ export function useSharedRecording({ token }: UseSharedRecordingOptions) {
         if (res && res.data) {
           setRecording(res.data);
           const streamUrl = res.data.audio_url || res.data.playback_url;
-          if (streamUrl) {
+          if (streamUrl && res.data.item_type !== ItemType.DOCUMENT) {
             setAudioUrl(streamUrl);
           }
         } else {
@@ -106,7 +106,7 @@ export function useSharedRecording({ token }: UseSharedRecordingOptions) {
    * Fetch visual keyframes for the shared recording (degrades gracefully on error/empty).
    */
   useEffect(() => {
-    if (!token || !recording?.id) return;
+    if (!token || !recording?.id || recording.item_type === ItemType.DOCUMENT) return;
 
     let isMounted = true;
     setIsKeyframesLoading(true);
@@ -126,7 +126,7 @@ export function useSharedRecording({ token }: UseSharedRecordingOptions) {
     return () => {
       isMounted = false;
     };
-  }, [token, recording?.id]);
+  }, [token, recording?.id, recording?.item_type]);
 
   /**
    * Initialize isolated Ask AI session and restore chat history for share link visitor.

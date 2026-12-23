@@ -11,8 +11,9 @@ import {
   ShieldCheck,
   AlertCircle,
   ArrowRight,
+  FileText,
 } from 'lucide-react';
-import { Tabs, TabsContent } from '@/components/atoms/tabs';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/atoms/tabs';
 import { Button } from '@/components/atoms/button';
 import { YoutenLogo } from '@/components/atoms/youten-logo';
 import { Input } from '@/components/atoms/input';
@@ -25,6 +26,8 @@ import { ChapterList } from '@/components/organisms/chapters-list';
 import { HighlightsGrid } from '@/components/organisms/highlights-grid';
 import { VisualKeyframesGallery } from '@/components/organisms/visual-keyframes-gallery';
 import { AudioPlayer } from '@/components/organisms/audio-player';
+import { DocumentTextViewer } from '@/components/organisms/document-text-viewer';
+import { ItemType } from '@/server/constants/recording.constant';
 import { Footer } from '@/components/organisms/footer';
 import { ThemeToggle } from '@/components/molecules/theme-toggle';
 import { LanguageSwitcher } from '@/components/molecules/language-switcher';
@@ -149,6 +152,8 @@ export const SharedRecordingTemplate: React.FC<SharedRecordingTemplateProps> = (
     );
   }
 
+  const isDocument = recording.item_type === ItemType.DOCUMENT;
+
   return (
     <div
       data-testid="shared-recording-container"
@@ -218,6 +223,8 @@ export const SharedRecordingTemplate: React.FC<SharedRecordingTemplateProps> = (
         isExportOpen={isExportOpen}
         onExportOpenChange={setIsExportOpen}
         exportVersion={recording.active_summary?.version}
+        isDocument={isDocument}
+        mimeType={recording.mime_type}
         className="sticky top-16 z-20"
       />
 
@@ -227,17 +234,46 @@ export const SharedRecordingTemplate: React.FC<SharedRecordingTemplateProps> = (
           <div className={cn('flex-1 w-full min-w-0 space-y-6', isChatOpen && 'lg:max-w-[calc(100%-400px)]')}>
             <Tabs
               value={activeTab}
-              onValueChange={(val) => setActiveTab(val as RecordingTabKey)}
+              onValueChange={(val) => setActiveTab(val as RecordingTabKey | 'extracted_text')}
               className="space-y-6"
             >
-              <RecordingTabs
-                activeTab={activeTab}
-                onTabChange={setActiveTab}
-                segmentsCount={recording.segments?.length}
-                chaptersCount={recording.chapters?.length}
-                keyframesCount={keyframes.length}
-                className="mb-6"
-              />
+              {isDocument ? (
+                <TabsList
+                  data-testid="shared-document-tabs-list"
+                  className="bg-muted/70 p-1 rounded-xl h-auto gap-1 mb-6 flex items-center justify-start w-fit"
+                >
+                  <TabsTrigger
+                    value="summary"
+                    data-testid="tab-trigger-summary"
+                    onClick={() => setActiveTab('summary')}
+                    className="flex items-center gap-2 text-xs font-semibold px-3.5 py-1.5"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>{t('documents.detail.summaryTab')}</span>
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="extracted_text"
+                    data-testid="tab-trigger-extracted-text"
+                    onClick={() => setActiveTab('extracted_text')}
+                    className="flex items-center gap-2 text-xs font-semibold px-3.5 py-1.5"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>
+                      {t('documents.detail.extractedTextTab')}
+                      {recording.segments?.length ? ` (${recording.segments.length})` : ''}
+                    </span>
+                  </TabsTrigger>
+                </TabsList>
+              ) : (
+                <RecordingTabs
+                  activeTab={activeTab as RecordingTabKey}
+                  onTabChange={setActiveTab}
+                  segmentsCount={recording.segments?.length}
+                  chaptersCount={recording.chapters?.length}
+                  keyframesCount={keyframes.length}
+                  className="mb-6"
+                />
+              )}
 
               {/* TAB 1: SUMMARY */}
               <TabsContent value="summary" data-testid="summary-tab-content" className="outline-none">
@@ -252,8 +288,23 @@ export const SharedRecordingTemplate: React.FC<SharedRecordingTemplateProps> = (
                 )}
               </TabsContent>
 
-              {/* TAB 2: TRANSCRIPT */}
-              <TabsContent value="transcript" data-testid="transcript-tab-content" className="outline-none space-y-4">
+              {/* TAB: EXTRACTED DOCUMENT TEXT (DOCUMENT ONLY) */}
+              {isDocument && (
+                <TabsContent
+                  value="extracted_text"
+                  data-testid="shared-document-extracted-text-tab-content"
+                  className="outline-none"
+                >
+                  <DocumentTextViewer
+                    segments={recording.segments}
+                    onAskAI={(text) => handleAskAiFromTranscript(text)}
+                  />
+                </TabsContent>
+              )}
+
+              {/* TAB 2: TRANSCRIPT (RECORDING ONLY) */}
+              {!isDocument && (
+                <TabsContent value="transcript" data-testid="transcript-tab-content" className="outline-none space-y-4">
                 <div className="relative max-w-md">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                   <Input
@@ -291,6 +342,7 @@ export const SharedRecordingTemplate: React.FC<SharedRecordingTemplateProps> = (
                   )}
                 </div>
               </TabsContent>
+              )}
 
               {/* TAB 3: CHAPTERS & HIGHLIGHTS */}
               <TabsContent value="chapters" data-testid="chapters-tab-content" className="outline-none space-y-8">
@@ -353,7 +405,7 @@ export const SharedRecordingTemplate: React.FC<SharedRecordingTemplateProps> = (
                 isOpen={isChatOpen}
                 onClose={() => setIsChatOpen(false)}
                 onSendMessage={handleSendMessage}
-                onSeekAudio={(timestamp) => seek(timestamp)}
+                onSeekAudio={isDocument ? undefined : (timestamp) => seek(timestamp)}
                 className="h-full max-w-none shadow-lg"
               />
             </div>
@@ -361,14 +413,16 @@ export const SharedRecordingTemplate: React.FC<SharedRecordingTemplateProps> = (
         </div>
       </main>
 
-      {/* 4. Bottom Audio Player */}
-      <div className="w-full max-w-4xl mx-auto px-4 my-6">
-        <AudioPlayer
-          src={recording.audio_url || recording.playback_url || undefined}
-          title={recording.title}
-          sticky={false}
-        />
-      </div>
+      {/* 4. Bottom Audio Player (Recording only) */}
+      {!isDocument && (
+        <div className="w-full max-w-4xl mx-auto px-4 my-6">
+          <AudioPlayer
+            src={recording.audio_url || recording.playback_url || undefined}
+            title={recording.title}
+            sticky={false}
+          />
+        </div>
+      )}
 
       <Footer />
     </div>
