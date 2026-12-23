@@ -87,6 +87,68 @@ describe('Navbar Component', () => {
   it('does not render cta button when showCta is false', () => {
     render(<Navbar brandName="Youten AI" user={null} showCta={false} />);
     expect(screen.queryByTestId('navbar-cta-button')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('navbar-mobile-toggle')).not.toBeInTheDocument();
+  });
+
+  it('toggles mobile drawer with user info, workspace switcher, calendar, and logout when authenticated', () => {
+    const handleLogout = vi.fn();
+    render(
+      <Navbar
+        brandName="Youten AI"
+        user={{ name: 'Bayu Anugerah', email: 'bayu@youten.ai' }}
+        onLogout={handleLogout}
+      />
+    );
+
+    const toggle = screen.getByTestId('navbar-mobile-toggle');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByTestId('navbar-mobile-menu')).not.toBeInTheDocument();
+
+    fireEvent.click(toggle);
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const mobileMenu = screen.getByTestId('navbar-mobile-menu');
+    expect(mobileMenu).toBeInTheDocument();
+    expect(mobileMenu).toHaveTextContent('Bayu Anugerah');
+    expect(mobileMenu).toHaveTextContent('bayu@youten.ai');
+
+    const calendarLink = mobileMenu.querySelector('a[href="/dashboard/calendar"]');
+    const dashboardLink = mobileMenu.querySelector('a[href="/dashboard"]');
+    const usageLink = mobileMenu.querySelector('a[href="/dashboard/usage"]');
+    const settingsLink = mobileMenu.querySelector('a[href="/settings"]');
+    expect(dashboardLink).toBeInTheDocument();
+    expect(calendarLink).toBeInTheDocument();
+    expect(usageLink).toBeInTheDocument();
+    expect(settingsLink).toBeInTheDocument();
+
+    const mobileLogoutBtn = mobileMenu.querySelector('button[class*="text-destructive"]');
+    expect(mobileLogoutBtn).toBeInTheDocument();
+    fireEvent.click(mobileLogoutBtn!);
+    expect(handleLogout).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('navbar-mobile-menu')).not.toBeInTheDocument();
+  });
+
+  it('toggles mobile drawer with navigation links and CTA for guest users', () => {
+    render(
+      <Navbar
+        brandName="Youten AI"
+        user={null}
+        links={[{ label: 'Features', href: '#features' }]}
+        ctaText="Sign In"
+        ctaHref="/login"
+      />
+    );
+
+    const toggle = screen.getByTestId('navbar-mobile-toggle');
+    fireEvent.click(toggle);
+
+    const mobileMenu = screen.getByTestId('navbar-mobile-menu');
+    expect(mobileMenu.querySelector('a[href="#features"]')).toBeInTheDocument();
+    const mobileCta = mobileMenu.querySelector('a[href="/login"]');
+    expect(mobileCta).toHaveTextContent('Sign In');
+
+    fireEvent.click(mobileCta!);
+    expect(screen.queryByTestId('navbar-mobile-menu')).not.toBeInTheDocument();
   });
 });
 
