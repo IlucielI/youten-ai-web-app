@@ -3,6 +3,7 @@ export * from './common.schema';
 export * from './health.schema';
 export * from './auth.schema';
 export * from './recording.schema';
+export * from './document.schema';
 export * from './summary.schema';
 export * from './analytics.schema';
 export * from './comment.schema';

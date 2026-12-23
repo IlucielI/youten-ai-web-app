@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { RecordingListItemDTO } from '@/server/dtos/recording.dto';
 import { FolderDTO } from '@/server/dtos/workspace.dto';
 import { useWorkspaceStore } from '@/stores/workspace.store';
-import { RecordingStatus } from '@/server/constants/recording.constant';
+import { RecordingStatus, ItemType } from '@/server/constants/recording.constant';
 import { formatTime } from '@/lib/time';
 import { Badge } from '@/components/atoms/badge';
 import { StatusPill } from '@/components/molecules/status-pill';
@@ -25,6 +25,7 @@ import {
   Trash2,
   Folder,
   FileAudio,
+  FileText,
 } from 'lucide-react';
 import { useTranslation } from '@/locales';
 
@@ -148,12 +149,17 @@ export const RecordingCard: React.FC<RecordingCardProps> = ({
     }
   );
 
+  const isDocument = recording.item_type === ItemType.DOCUMENT;
+  const detailHref = isDocument
+    ? `/documents/${recording.id}`
+    : `/recordings/${recording.id}`;
+
   return (
     <div
       data-testid={`recording-card-${recording.id}`}
       className={`group bg-card text-card-foreground rounded-2xl border border-border hover:border-primary/60 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between p-5 relative overflow-hidden ${className}`}
     >
-      {/* Top Header: Template, Folder & Menu */}
+      {/* Top Header: Template, Document Badge, Folder & Menu */}
       <div className="flex items-center justify-between gap-2 mb-3">
         <div className="flex items-center gap-1.5 flex-wrap min-w-0">
           <Badge
@@ -162,6 +168,17 @@ export const RecordingCard: React.FC<RecordingCardProps> = ({
           >
             {templateName}
           </Badge>
+
+          {isDocument && (
+            <Badge
+              variant="outline"
+              data-testid={`recording-type-badge-${recording.id}`}
+              className="text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 flex items-center gap-1"
+            >
+              <FileText className="w-3 h-3 shrink-0" />
+              <span>{t('dashboard.badges.document')}</span>
+            </Badge>
+          )}
 
           {resolvedFolderName && (
             <Badge
@@ -185,7 +202,7 @@ export const RecordingCard: React.FC<RecordingCardProps> = ({
           <DropdownMenuContent align="end" className="w-44 border-border bg-popover text-popover-foreground">
             <DropdownMenuItem asChild>
               <Link
-                href={`/recordings/${recording.id}`}
+                href={detailHref}
                 className="flex items-center gap-2 cursor-pointer text-foreground hover:bg-muted"
               >
                 <ExternalLink className="w-4 h-4 text-muted-foreground" />
@@ -227,13 +244,17 @@ export const RecordingCard: React.FC<RecordingCardProps> = ({
       {/* Main Info */}
       <div className="space-y-1.5 mb-4 flex-1 min-w-0">
         <Link
-          href={`/recordings/${recording.id}`}
+          href={detailHref}
           className="font-bold text-foreground group-hover:text-primary transition-colors line-clamp-2 text-base leading-snug"
         >
           {recording.title || recording.original_filename}
         </Link>
         <div className="text-xs text-muted-foreground flex items-center gap-1.5 min-w-0">
-          <FileAudio className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+          {isDocument ? (
+            <FileText className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          ) : (
+            <FileAudio className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+          )}
           <span className="truncate" title={recording.original_filename}>
             {recording.original_filename}
           </span>
@@ -249,10 +270,12 @@ export const RecordingCard: React.FC<RecordingCardProps> = ({
             <Calendar className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
             <span>{formattedDate}</span>
           </span>
-          <span className="inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-            <Clock className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-            <span>{formatTime(recording.duration_seconds)}</span>
-          </span>
+          {(!isDocument || recording.duration_seconds > 0) && (
+            <span className="inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+              <Clock className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+              <span>{formatTime(recording.duration_seconds)}</span>
+            </span>
+          )}
         </div>
 
         <div className="shrink-0">

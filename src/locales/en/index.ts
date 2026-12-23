@@ -16,6 +16,7 @@ import { enShare } from './share';
 import { enFeedback } from './feedback';
 import { enUsage } from './usage';
 import { enCalendar } from './calendar';
+import { enDocuments } from './documents';
 
 export const enDictionary: AppDictionary = {
   common: enCommon,
@@ -35,4 +36,5 @@ export const enDictionary: AppDictionary = {
   feedback: enFeedback,
   usage: enUsage,
   calendar: enCalendar,
+  documents: enDocuments,
 };

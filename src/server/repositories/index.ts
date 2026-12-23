@@ -5,6 +5,8 @@ export * from './auth.repository.interface';
 export * from './auth.repository';
 export * from './recording.repository.interface';
 export * from './recording.repository';
+export * from './document.repository.interface';
+export * from './document.repository';
 export * from './summary.repository.interface';
 export * from './summary.repository';
 export * from './comment.repository.interface';

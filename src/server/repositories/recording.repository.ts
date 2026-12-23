@@ -118,6 +118,7 @@ export class RecordingRepository implements IRecordingRepository {
     if (query?.status) params.status = query.status;
     if (query?.folder_id) params.folder_id = query.folder_id;
     if (query?.workspace_id) params.workspace_id = query.workspace_id;
+    if (query?.item_type) params.item_type = query.item_type;
     if (query?.sort_by) params.sort_by = query.sort_by;
     if (query?.sort_order) params.sort_order = query.sort_order;
 

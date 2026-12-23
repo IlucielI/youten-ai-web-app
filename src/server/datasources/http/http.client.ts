@@ -237,7 +237,9 @@ export class HttpClient implements IHttpClient {
       }
     }
 
-    if (body !== undefined && !headers['Content-Type']) {
+    const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+
+    if (body !== undefined && !isFormData && !headers['Content-Type']) {
       headers['Content-Type'] = 'application/json';
     }
 
@@ -250,7 +252,11 @@ export class HttpClient implements IHttpClient {
     };
 
     if (body !== undefined) {
-      fetchOptions.body = typeof body === 'string' ? body : JSON.stringify(body);
+      fetchOptions.body = isFormData
+        ? (body as FormData)
+        : typeof body === 'string'
+        ? body
+        : JSON.stringify(body);
     }
 
     try {

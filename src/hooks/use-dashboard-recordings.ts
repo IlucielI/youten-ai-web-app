@@ -1,11 +1,16 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { apiFetch, ApiClientError } from '@/lib/api-client';
+import { apiFetch, ApiClientError, uploadDocument, uploadToStorageWithProgress } from '@/lib';
 import { ApiResponse, BaseResponse } from '@/server/dtos/response.dto';
 import { UserProfileResponse } from '@/server/dtos/auth.dto';
-import { RecordingListItemDTO } from '@/server/dtos/recording.dto';
+import { RecordingListItemDTO, ItemTypeFilter } from '@/server/dtos/recording.dto';
+import {
+  PresignUploadResponseDto,
+  RecordingUploadResponseDto,
+} from '@/server/schemas/recording.schema';
 import { useAuthStore } from '@/stores/auth.store';
-import { RecordingStatus } from '@/server/constants/recording.constant';
+import { RecordingStatus, LanguageOption } from '@/server/constants/recording.constant';
+import { TemplateKey, DefaultTemplateKey } from '@/server/constants/template.constant';
 import { useWorkspaceStore } from '@/stores/workspace.store';
 import { useTemplates } from '@/hooks';
 import { useTranslation } from '@/locales';
@@ -80,13 +85,20 @@ export function useDashboardRecordings() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('');
   const [selectedTemplate, setSelectedTemplate] = useState('');
+  const [itemTypeFilter, setItemTypeFilterState] = useState<ItemTypeFilter>('ALL');
   const [page, setPage] = useState(1);
   const [pageSize] = useState(12);
   const [totalItems, setTotalItems] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
 
+  const setItemTypeFilter = useCallback((next: ItemTypeFilter) => {
+    setItemTypeFilterState(next);
+    setPage(1);
+  }, []);
+
   // Modal States
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [recordingToDelete, setRecordingToDelete] = useState<RecordingListItemDTO | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -189,6 +201,9 @@ export function useDashboardRecordings() {
     if (selectedTemplate) {
       params.set('template', selectedTemplate);
     }
+    if (itemTypeFilter !== 'ALL') {
+      params.set('item_type', itemTypeFilter);
+    }
     if (activeWorkspace?.id) {
       params.set('workspace_id', activeWorkspace.id);
     }
@@ -211,7 +226,13 @@ export function useDashboardRecordings() {
           const pag = !Array.isArray(res.data) ? res.data?.pagination : undefined;
           const currentTotal = pag?.total_items ?? res.pagination?.totalItems ?? rawItems.length;
 
-          if (!activeFolderId && !debouncedSearch.trim() && !selectedStatus && !selectedTemplate) {
+          if (
+            !activeFolderId &&
+            !debouncedSearch.trim() &&
+            !selectedStatus &&
+            !selectedTemplate &&
+            itemTypeFilter === 'ALL'
+          ) {
             setWorkspaceTotalRecordings(currentTotal);
           }
 
@@ -254,6 +275,7 @@ export function useDashboardRecordings() {
     debouncedSearch,
     selectedStatus,
     selectedTemplate,
+    itemTypeFilter,
     refreshKey,
     activeWorkspace?.id,
     activeFolderId,
@@ -319,6 +341,123 @@ export function useDashboardRecordings() {
     [shareRecording, t]
   );
 
+  const maxUploadSizeMB = user?.max_file_size_mb ?? 100;
+
+  const handleDashboardUploadMedia = useCallback(
+    async (
+      file: File,
+      options: {
+        title: string;
+        templateCategory: TemplateKey;
+        sourceLanguage?: string;
+        outputLanguage?: string;
+        targetAudience?: string;
+        onProgress?: (percent: number) => void;
+      }
+    ): Promise<{ id: string; ownershipToken?: string }> => {
+      options.onProgress?.(10);
+
+      const presignRes = await apiFetch<ApiResponse<PresignUploadResponseDto>>(
+        '/api/recordings/presign',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            filename: file.name,
+            content_type: file.type || 'audio/mpeg',
+          }),
+        }
+      );
+
+      if (!presignRes.data) {
+        throw new Error(tRef.current('notifications.error.uploadFailed'));
+      }
+
+      const { upload_url, object_key } = presignRes.data;
+
+      await uploadToStorageWithProgress(upload_url, file, {
+        contentType: file.type || 'audio/mpeg',
+        proxyUrl: '/api/recordings/proxy-upload',
+        onProgress: (pct) => {
+          options.onProgress?.(Math.round(15 + pct * 0.75));
+        },
+      });
+
+      options.onProgress?.(95);
+
+      const uploadRes = await apiFetch<ApiResponse<RecordingUploadResponseDto>>(
+        '/api/recordings/upload',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            filename: file.name,
+            object_key,
+            title: options.title || file.name.replace(/\.[^/.]+$/, ''),
+            template: options.templateCategory || DefaultTemplateKey,
+            source_language: options.sourceLanguage || LanguageOption.AUTO,
+            output_language: options.outputLanguage || LanguageOption.AUTO,
+            ...(options.targetAudience ? { target_audience: options.targetAudience } : {}),
+            file_size_bytes: file.size,
+          }),
+        }
+      );
+
+      if (!uploadRes.data) {
+        throw new Error(tRef.current('notifications.error.uploadFailed'));
+      }
+
+      if (activeFolderId) {
+        try {
+          await apiFetch(`/api/recordings/${uploadRes.data.id}/folder`, {
+            method: 'PATCH',
+            body: JSON.stringify({ folder_id: activeFolderId }),
+          });
+        } catch {
+          // Non-fatal if folder assignment fails
+        }
+      }
+
+      return { id: uploadRes.data.id };
+    },
+    [activeFolderId]
+  );
+
+  const handleDashboardUploadDocument = useCallback(
+    async (
+      file: File,
+      options: {
+        title: string;
+        templateCategory: TemplateKey;
+        outputLanguage?: string;
+        onProgress?: (percent: number) => void;
+      }
+    ): Promise<{ id: string }> => {
+      options.onProgress?.(30);
+      const doc = await uploadDocument({
+        file,
+        folder_id: activeFolderId ?? undefined,
+        title: options.title || file.name.replace(/\.[^/.]+$/, ''),
+        selected_template: options.templateCategory || DefaultTemplateKey,
+        output_language: options.outputLanguage || LanguageOption.AUTO,
+      });
+      options.onProgress?.(100);
+      return { id: doc.id };
+    },
+    [activeFolderId]
+  );
+
+  const handleDashboardUploadComplete = useCallback(
+    (_id: string, _ownershipToken?: string, isDocument?: boolean) => {
+      setIsUploadModalOpen(false);
+      refreshRecordings();
+      toast.success(
+        isDocument
+          ? tRef.current('ingestion.upload.uploadingDocument')
+          : tRef.current('notifications.success.uploadComplete', { defaultValue: 'Upload complete' })
+      );
+    },
+    [refreshRecordings]
+  );
+
   const quotaRemaining = user?.quota_remaining ?? 0;
   const quotaTotal = user?.daily_quota ?? 5;
   const startIndex = totalItems === 0 ? 0 : (page - 1) * pageSize + 1;
@@ -340,6 +479,8 @@ export function useDashboardRecordings() {
     setSelectedStatus,
     selectedTemplate,
     setSelectedTemplate,
+    itemTypeFilter,
+    setItemTypeFilter,
     page,
     setPage,
     totalItems,
@@ -350,6 +491,12 @@ export function useDashboardRecordings() {
     setViewMode,
     statusSelectOptions,
     templateSelectOptions,
+    isUploadModalOpen,
+    setIsUploadModalOpen,
+    maxUploadSizeMB,
+    handleDashboardUploadMedia,
+    handleDashboardUploadDocument,
+    handleDashboardUploadComplete,
     recordingToDelete,
     setRecordingToDelete,
     isDeleting,

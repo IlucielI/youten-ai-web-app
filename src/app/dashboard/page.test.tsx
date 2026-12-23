@@ -560,5 +560,108 @@ describe('DashboardPage', () => {
     const calendarLink = await screen.findByTestId('dashboard-calendar-link');
     expect(calendarLink).toHaveAttribute('href', '/dashboard/calendar');
   });
+
+  it('filters by item_type pills (All / Recordings / Documents) and renders Document badge', async () => {
+    const apiSpy = vi.spyOn(apiClient, 'apiFetch').mockImplementation(async (url: string) => {
+      if (url === '/api/auth/me') {
+        const res: ApiResponse<UserProfileResponse> = {
+          status: 'success',
+          code: 'SUCCESS',
+          message: 'OK',
+          data: mockUser,
+          timestamp: new Date().toISOString(),
+        };
+        return res as unknown as ApiResponse<never>;
+      }
+      const res: PaginatedResponse<RecordingListItemDTO> = {
+        status: 'success',
+        code: 'SUCCESS',
+        message: 'OK',
+        data: [
+          ...mockRecordings,
+          {
+            id: 'doc-1',
+            title: 'Architecture Spec',
+            original_filename: 'arch.pdf',
+            file_size_bytes: 102400,
+            duration_seconds: 0,
+            source_type: 'UPLOAD',
+            item_type: 'DOCUMENT',
+            mime_type: 'application/pdf',
+            status: RecordingStatus.COMPLETED,
+            selected_template: 'TECH_REVIEW',
+            output_language: 'en',
+            created_at: '2026-10-06T10:00:00Z',
+            updated_at: '2026-10-06T10:00:00Z',
+          },
+        ],
+        pagination: {
+          page: 1,
+          limit: 12,
+          totalItems: 3,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPrevPage: false,
+        },
+        timestamp: new Date().toISOString(),
+      };
+      return res as unknown as ApiResponse<never>;
+    });
+
+    render(<DashboardPage />);
+
+    expect(await screen.findByTestId('recording-type-badge-doc-1')).toBeInTheDocument();
+    const docTitleLink = screen.getByText('Architecture Spec').closest('a');
+    expect(docTitleLink).toHaveAttribute('href', '/documents/doc-1');
+
+    fireEvent.click(screen.getByTestId('item-type-filter-document'));
+    await waitFor(() => {
+      expect(apiSpy).toHaveBeenCalledWith(expect.stringContaining('item_type=DOCUMENT'));
+    });
+
+    fireEvent.click(screen.getByTestId('item-type-filter-recording'));
+    await waitFor(() => {
+      expect(apiSpy).toHaveBeenCalledWith(expect.stringContaining('item_type=RECORDING'));
+    });
+  });
+
+  it('opens unified upload dialog when clicking New Recording button', async () => {
+    vi.spyOn(apiClient, 'apiFetch').mockImplementation(async (url: string) => {
+      if (url === '/api/auth/me') {
+        const res: ApiResponse<UserProfileResponse> = {
+          status: 'success',
+          code: 'SUCCESS',
+          message: 'OK',
+          data: mockUser,
+          timestamp: new Date().toISOString(),
+        };
+        return res as unknown as ApiResponse<never>;
+      }
+      const res: PaginatedResponse<RecordingListItemDTO> = {
+        status: 'success',
+        code: 'SUCCESS',
+        message: 'OK',
+        data: mockRecordings,
+        pagination: {
+          page: 1,
+          limit: 12,
+          totalItems: 2,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPrevPage: false,
+        },
+        timestamp: new Date().toISOString(),
+      };
+      return res as unknown as ApiResponse<never>;
+    });
+
+    render(<DashboardPage />);
+
+    const uploadBtn = await screen.findByTestId('dashboard-upload-btn');
+    fireEvent.click(uploadBtn);
+
+    expect(await screen.findByTestId('dashboard-upload-dialog')).toBeInTheDocument();
+    expect(screen.getByText('.pdf')).toBeInTheDocument();
+  });
 });
 

@@ -6,6 +6,9 @@
 import { SummaryDTO } from './summary.dto';
 import { PaginationMeta } from './response.dto';
 import { RecordingAnalyticsDTO } from './analytics.dto';
+import type { ItemType, ItemTypeFilter } from '../constants/recording.constant';
+
+export type { ItemType, ItemTypeFilter };
 
 export interface PresignUploadRequest {
   filename: string;
@@ -106,6 +109,8 @@ export interface RecordingDetailResponse {
   error_message?: string | null;
   error_code?: string | null;
   selected_template: string;
+  item_type?: ItemType;
+  mime_type?: string | null;
   detected_language?: string | null;
   output_language: string;
   is_guest: boolean;
@@ -130,6 +135,8 @@ export interface RecordingListItemDTO {
   source_type: string;
   status: string;
   selected_template: string;
+  item_type?: ItemType;
+  mime_type?: string | null;
   detected_language?: string | null;
   output_language: string;
   folder_id?: string | null;
@@ -150,6 +157,7 @@ export interface RecordingFilterQuery {
   template?: string;
   folder_id?: string;
   workspace_id?: string;
+  item_type?: ItemType;
   page?: number;
   limit?: number;
   sort_by?: string;
@@ -186,6 +194,8 @@ export interface SharedRecordingResponse {
   audio_url?: string | null;
   playback_url?: string | null;
   selected_template: string;
+  item_type?: ItemType;
+  mime_type?: string | null;
   detected_language?: string | null;
   output_language: string;
   segments: TranscriptSegmentDTO[];

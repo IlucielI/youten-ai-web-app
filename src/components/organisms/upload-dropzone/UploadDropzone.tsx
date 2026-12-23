@@ -1,9 +1,16 @@
 'use client';
 
 import React, { useState, useRef, useMemo } from 'react';
-import { SupportedMediaExtensions, LanguageOption } from '@/server/constants/recording.constant';
+import {
+  SupportedMediaExtensions,
+  SupportedDocumentExtensions,
+  SupportedDocumentMimeTypes,
+  DocumentLimits,
+  LanguageOption,
+} from '@/server/constants/recording.constant';
 import { TemplateKey, DefaultTemplateKey } from '@/server/constants/template.constant';
 import { Button } from '@/components/atoms/button';
+import { Badge } from '@/components/atoms/badge';
 import { Input } from '@/components/atoms/input';
 import { Label } from '@/components/atoms/label';
 import { Progress } from '@/components/atoms/progress';
@@ -13,6 +20,7 @@ import {
   UploadCloud,
   FileAudio,
   FileVideo,
+  FileText,
   X,
   AlertTriangle,
   Loader2,
@@ -34,8 +42,19 @@ export interface UploadDropzoneProps {
       onProgress?: (percent: number) => void;
     }
   ) => Promise<{ id: string; ownershipToken?: string }>;
-  onUploadComplete?: (recordingId: string, ownershipToken?: string) => void;
+  onUploadDocument?: (
+    file: File,
+    options: {
+      title: string;
+      templateCategory: TemplateKey;
+      outputLanguage?: string;
+      onProgress?: (percent: number) => void;
+    }
+  ) => Promise<{ id: string; ownershipToken?: string }>;
+  onUploadComplete?: (recordingId: string, ownershipToken?: string, isDocument?: boolean) => void;
+  acceptDocuments?: boolean;
   maxSizeMB?: number;
+  maxDocumentSizeMB?: number;
   className?: string;
 }
 
@@ -53,10 +72,25 @@ export function isSupportedExtension(fileName: string): boolean {
   return (SupportedMediaExtensions as readonly string[]).includes(ext);
 }
 
+export function isSupportedDocumentExtension(fileName: string): boolean {
+  const ext = `.${fileName.split('.').pop()?.toLowerCase()}`;
+  return (SupportedDocumentExtensions as readonly string[]).includes(ext);
+}
+
+export function isDocumentFile(file: File): boolean {
+  if (isSupportedDocumentExtension(file.name)) {
+    return true;
+  }
+  return Boolean(file.type && (SupportedDocumentMimeTypes as readonly string[]).includes(file.type));
+}
+
 export function UploadDropzone({
   onUploadFile,
+  onUploadDocument,
   onUploadComplete,
+  acceptDocuments = false,
   maxSizeMB = 500,
+  maxDocumentSizeMB = DocumentLimits.MAX_DOCUMENT_SIZE_MB,
   className,
 }: UploadDropzoneProps) {
   const { t } = useTranslation();
@@ -85,27 +119,56 @@ export function UploadDropzone({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleFile = (file: File) => {
-    setErrorMessage(null);
+  const acceptedExtensions = useMemo(
+    () =>
+      acceptDocuments
+        ? [...SupportedMediaExtensions, ...SupportedDocumentExtensions]
+        : [...SupportedMediaExtensions],
+    [acceptDocuments]
+  );
 
-    const isSupportedType =
+  const validateSelectedFile = (file: File): string | null => {
+    const docCandidate = acceptDocuments && isSupportedDocumentExtension(file.name);
+    if (docCandidate) {
+      const isValidDocMime =
+        !file.type ||
+        (SupportedDocumentMimeTypes as readonly string[]).includes(file.type) ||
+        file.type === 'application/octet-stream';
+      if (!isValidDocMime) {
+        return t('ingestion.upload.unsupportedFormat', {
+          formats: acceptedExtensions.join(', '),
+        });
+      }
+      if (file.size > maxDocumentSizeMB * 1024 * 1024) {
+        return t('ingestion.upload.documentTooLarge', { size: maxDocumentSizeMB });
+      }
+      return null;
+    }
+
+    const isSupportedMediaMime =
       !file.type ||
       file.type.startsWith('audio/') ||
       file.type.startsWith('video/') ||
       file.type.startsWith('application/ogg');
 
-    if (!isSupportedExtension(file.name) || !isSupportedType) {
-      setErrorMessage(
-        t('ingestion.upload.unsupportedFormat', {
-          formats: SupportedMediaExtensions.join(', '),
-        })
-      );
-      return;
+    if (!isSupportedExtension(file.name) || !isSupportedMediaMime) {
+      return t('ingestion.upload.unsupportedFormat', {
+        formats: acceptedExtensions.join(', '),
+      });
     }
 
-    const maxBytes = maxSizeMB * 1024 * 1024;
-    if (file.size > maxBytes) {
-      setErrorMessage(t('ingestion.upload.fileTooLarge', { size: maxSizeMB }));
+    if (file.size > maxSizeMB * 1024 * 1024) {
+      return t('ingestion.upload.fileTooLarge', { size: maxSizeMB });
+    }
+
+    return null;
+  };
+
+  const handleFile = (file: File) => {
+    setErrorMessage(null);
+    const validationError = validateSelectedFile(file);
+    if (validationError) {
+      setErrorMessage(validationError);
       return;
     }
 
@@ -163,6 +226,8 @@ export function UploadDropzone({
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
+  const isDocumentSelected = Boolean(selectedFile && acceptDocuments && isDocumentFile(selectedFile));
+
   const handleSubmit = async () => {
     if (!selectedFile || isUploading) return;
 
@@ -172,7 +237,19 @@ export function UploadDropzone({
       setUploadProgress(15);
       setErrorMessage(null);
 
-      if (onUploadFile) {
+      if (isDocumentSelected && onUploadDocument) {
+        setUploadProgress(20);
+        const res = await onUploadDocument(selectedFile, {
+          title: title.trim() || selectedFile.name,
+          templateCategory,
+          outputLanguage,
+          onProgress: (percent: number) => {
+            setUploadProgress(Math.min(100, Math.max(0, Math.round(percent))));
+          },
+        });
+        setUploadProgress(100);
+        uploadResult = res;
+      } else if (onUploadFile) {
         setUploadProgress(10);
         const res = await onUploadFile(selectedFile, {
           title: title.trim() || selectedFile.name,
@@ -200,7 +277,11 @@ export function UploadDropzone({
 
     if (uploadResult && onUploadComplete) {
       try {
-        onUploadComplete(uploadResult.id, uploadResult.ownershipToken);
+        if (isDocumentSelected) {
+          onUploadComplete(uploadResult.id, uploadResult.ownershipToken, true);
+        } else {
+          onUploadComplete(uploadResult.id, uploadResult.ownershipToken);
+        }
       } catch (err: unknown) {
         console.error('Error in onUploadComplete callback:', err);
       }
@@ -217,7 +298,7 @@ export function UploadDropzone({
       <input
         ref={fileInputRef}
         type="file"
-        accept={SupportedMediaExtensions.join(',')}
+        accept={acceptedExtensions.join(',')}
         onChange={handleInputChange}
         className="hidden"
         data-testid="file-input"
@@ -246,7 +327,9 @@ export function UploadDropzone({
           </div>
 
           <h3 className="text-base font-bold text-foreground">
-            {t('ingestion.upload.dragDropTitle')}
+            {acceptDocuments
+              ? t('ingestion.upload.dragDropUnifiedTitle')
+              : t('ingestion.upload.dragDropTitle')}
           </h3>
           <p className="text-xs text-muted-foreground mt-1.5 max-w-sm">
             {t('ingestion.upload.orChoosePrefix')}{' '}
@@ -256,7 +339,7 @@ export function UploadDropzone({
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-1.5 mt-5">
-            {SupportedMediaExtensions.map((ext) => (
+            {acceptedExtensions.map((ext) => (
               <span
                 key={ext}
                 className="rounded-md bg-muted px-2 py-0.5 text-[10px] font-semibold text-foreground/80 border border-border/80 shadow-2xs"
@@ -268,6 +351,7 @@ export function UploadDropzone({
 
           <p className="text-xs text-muted-foreground mt-3 font-medium">
             {t('ingestion.upload.maxSize', { size: maxSizeMB })}
+            {acceptDocuments && ` • ${t('ingestion.upload.maxDocumentSize', { size: maxDocumentSizeMB })}`}
           </p>
         </div>
       ) : (
@@ -276,12 +360,29 @@ export function UploadDropzone({
           <div className="flex items-center justify-between pb-3 border-b border-border/40">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary border border-primary/30 shrink-0">
-                {isVideo ? <FileVideo className="h-5 w-5" /> : <FileAudio className="h-5 w-5" />}
+                {isDocumentSelected ? (
+                  <FileText className="h-5 w-5" />
+                ) : isVideo ? (
+                  <FileVideo className="h-5 w-5" />
+                ) : (
+                  <FileAudio className="h-5 w-5" />
+                )}
               </div>
               <div className="min-w-0">
-                <h4 className="text-sm font-semibold text-foreground truncate max-w-xs sm:max-w-sm">
-                  {selectedFile.name}
-                </h4>
+                <div className="flex items-center gap-2">
+                  <h4 className="text-sm font-semibold text-foreground truncate max-w-xs sm:max-w-sm">
+                    {selectedFile.name}
+                  </h4>
+                  {isDocumentSelected && (
+                    <Badge
+                      variant="secondary"
+                      data-testid="detected-document-badge"
+                      className="text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 shrink-0"
+                    >
+                      {t('ingestion.upload.detectedDocument')}
+                    </Badge>
+                  )}
+                </div>
                 <p className="text-xs text-muted-foreground">
                   {formatFileSize(selectedFile.size)}
                 </p>
@@ -305,14 +406,20 @@ export function UploadDropzone({
           {/* Title Configuration */}
           <div className="space-y-1.5">
             <Label htmlFor="recording-title" className="text-xs font-semibold text-foreground">
-              {t('ingestion.upload.titleLabel')}
+              {isDocumentSelected
+                ? t('ingestion.upload.documentTitleLabel')
+                : t('ingestion.upload.titleLabel')}
             </Label>
             <Input
               id="recording-title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               disabled={isUploading}
-              placeholder={t('ingestion.upload.titlePlaceholder')}
+              placeholder={
+                isDocumentSelected
+                  ? t('ingestion.upload.documentTitlePlaceholder')
+                  : t('ingestion.upload.titlePlaceholder')
+              }
               className="text-xs"
               data-testid="recording-title-input"
             />
@@ -373,12 +480,20 @@ export function UploadDropzone({
               {isUploading ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>{t('ingestion.upload.processingUpload')}</span>
+                  <span>
+                    {isDocumentSelected
+                      ? t('ingestion.upload.uploadingDocument')
+                      : t('ingestion.upload.processingUpload')}
+                  </span>
                 </>
               ) : (
                 <>
                   <Sparkles className="h-4 w-4" />
-                  <span>{t('ingestion.upload.startSynthesis')}</span>
+                  <span>
+                    {isDocumentSelected
+                      ? t('ingestion.upload.startDocumentSynthesis')
+                      : t('ingestion.upload.startSynthesis')}
+                  </span>
                 </>
               )}
             </Button>
