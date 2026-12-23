@@ -12,6 +12,7 @@ export const enDashboard: typeof idDashboard = {
     calendarLink: 'Calendar',
     aiUsage: 'AI Usage',
     newRecording: 'New Recording',
+    uploadFile: 'Upload File',
   },
   search: {
     placeholder: 'Search by title or file name...',
@@ -19,10 +20,17 @@ export const enDashboard: typeof idDashboard = {
   filters: {
     allStatuses: 'All Statuses',
     allTemplates: 'All Templates',
+    allItems: 'All',
+    recordingsOnly: 'Recordings',
+    documentsOnly: 'Documents',
     gridView: 'Grid View',
     tableView: 'Table View',
     refresh: 'Refresh data',
     reset: 'Reset Filters',
+  },
+  badges: {
+    document: 'Document',
+    recording: 'Recording',
   },
   statusLabels: {
     completed: 'Completed',

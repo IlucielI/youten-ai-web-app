@@ -10,6 +10,7 @@ export const idDashboard = {
     calendarLink: 'Kalender',
     aiUsage: 'Penggunaan AI',
     newRecording: 'Rekaman Baru',
+    uploadFile: 'Unggah File',
   },
   search: {
     placeholder: 'Cari berdasarkan judul atau nama file...',
@@ -17,10 +18,17 @@ export const idDashboard = {
   filters: {
     allStatuses: 'Semua Status',
     allTemplates: 'Semua Template',
+    allItems: 'Semua',
+    recordingsOnly: 'Rekaman',
+    documentsOnly: 'Dokumen',
     gridView: 'Tampilan Grid',
     tableView: 'Tampilan Tabel',
     refresh: 'Segarkan data',
     reset: 'Reset Filter',
+  },
+  badges: {
+    document: 'Dokumen',
+    recording: 'Rekaman',
   },
   statusLabels: {
     completed: 'Selesai',

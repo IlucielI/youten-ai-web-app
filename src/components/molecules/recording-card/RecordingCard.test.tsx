@@ -93,4 +93,23 @@ describe('RecordingCard Component', () => {
     expect(screen.getByText('Share')).toBeInTheDocument();
     expect(screen.getByText('Delete recording')).toBeInTheDocument();
   });
+
+  it('renders Document badge and links to /documents/[id] for DOCUMENT items', () => {
+    render(
+      <RecordingCard
+        recording={{
+          ...mockRecording,
+          id: 'doc-42',
+          item_type: 'DOCUMENT',
+          original_filename: 'q4_report.pdf',
+          duration_seconds: 0,
+        }}
+      />
+    );
+
+    expect(screen.getByTestId('recording-type-badge-doc-42')).toHaveTextContent('Dokumen');
+    const titleLink = screen.getByText('Sprint Planning Meeting').closest('a');
+    expect(titleLink).toHaveAttribute('href', '/documents/doc-42');
+    expect(screen.queryByText('00:00')).not.toBeInTheDocument();
+  });
 });

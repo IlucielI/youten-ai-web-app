@@ -199,3 +199,37 @@ export const TargetAudiencePreset = {
 } as const;
 
 export type TargetAudiencePreset = (typeof TargetAudiencePreset)[keyof typeof TargetAudiencePreset];
+
+export const ItemType = {
+  RECORDING: 'RECORDING',
+  DOCUMENT: 'DOCUMENT',
+} as const;
+
+export type ItemType = (typeof ItemType)[keyof typeof ItemType];
+
+export type ItemTypeFilter = 'ALL' | ItemType;
+
+export const SupportedDocumentExtensions = [
+  '.pdf',
+  '.docx',
+  '.txt',
+  '.md',
+] as const;
+
+export type SupportedDocumentExtension = (typeof SupportedDocumentExtensions)[number];
+
+export const SupportedDocumentMimeTypes = [
+  'application/pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'text/plain',
+  'text/markdown',
+  'text/x-markdown',
+] as const;
+
+export type SupportedDocumentMimeType = (typeof SupportedDocumentMimeTypes)[number];
+
+export const DocumentLimits = {
+  MAX_DOCUMENT_SIZE_MB: 20,
+  GUEST_MAX_ATTACHMENT_SIZE_MB: 5,
+  GUEST_MAX_ATTACHMENTS: 1,
+} as const;

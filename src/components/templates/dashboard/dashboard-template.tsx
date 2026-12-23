@@ -19,6 +19,7 @@ import {
   Folder,
   BarChart3,
   Calendar,
+  FileText,
 } from 'lucide-react';
 import { SearchableSelect } from '@/components/molecules/searchable-select';
 import { Button } from '@/components/atoms/button';
@@ -42,6 +43,16 @@ import {
   AlertDialogCancel,
   AlertDialogAction,
 } from '@/components/atoms/alert-dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/atoms/dialog';
+import { UploadDropzone } from '@/components/organisms/upload-dropzone';
+import { ItemType } from '@/server/constants/recording.constant';
+import type { ItemTypeFilter } from '@/server/dtos/recording.dto';
 import {
   RecordingCard,
   getStatusPillConfig,
@@ -75,6 +86,8 @@ export const DashboardTemplate: React.FC = () => {
     setSelectedStatus,
     selectedTemplate,
     setSelectedTemplate,
+    itemTypeFilter,
+    setItemTypeFilter,
     page,
     setPage,
     totalItems,
@@ -85,6 +98,12 @@ export const DashboardTemplate: React.FC = () => {
     setViewMode,
     statusSelectOptions,
     templateSelectOptions,
+    isUploadModalOpen,
+    setIsUploadModalOpen,
+    maxUploadSizeMB,
+    handleDashboardUploadMedia,
+    handleDashboardUploadDocument,
+    handleDashboardUploadComplete,
     recordingToDelete,
     setRecordingToDelete,
     isDeleting,
@@ -195,11 +214,15 @@ export const DashboardTemplate: React.FC = () => {
               <Sparkles className="w-4 h-4 text-primary" />
               <span>Ask AI</span>
             </Button>
-            <Button asChild size="lg" className="rounded-xl shadow-sm shadow-primary/20 font-bold gap-2">
-              <Link href="/">
-                <Plus className="w-4 h-4" />
-                <span>{t('dashboard.welcome.newRecording')}</span>
-              </Link>
+            <Button
+              type="button"
+              size="lg"
+              data-testid="dashboard-upload-btn"
+              onClick={() => setIsUploadModalOpen(true)}
+              className="rounded-xl shadow-sm shadow-primary/20 font-bold gap-2 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{t('dashboard.welcome.newRecording')}</span>
             </Button>
           </div>
         </section>
@@ -306,30 +329,65 @@ export const DashboardTemplate: React.FC = () => {
                 </div>
               </div>
 
-              {/* Active Folder Filter Indicator */}
-              {activeFolder && (
-                <div className="flex items-center gap-2 pt-2 border-t border-border/60">
-                  <span className="text-xs text-muted-foreground font-medium">Filter Folder:</span>
-                  <Badge
-                    variant="secondary"
-                    data-testid="active-folder-badge"
-                    className="gap-1.5 py-1 px-2.5 rounded-lg text-xs font-semibold bg-primary/10 text-primary border border-primary/20 flex items-center"
-                  >
-                    <FolderOpen className="w-3.5 h-3.5 shrink-0 text-primary" />
-                    <span>{activeFolder.name}</span>
-                    <button
-                      type="button"
-                      data-testid="clear-folder-filter-btn"
-                      onClick={() => useWorkspaceStore.getState().setActiveFolderId(null)}
-                      className="ml-1 text-primary hover:text-foreground cursor-pointer rounded-full p-0.5 transition-colors"
-                      title="Tampilkan semua rekaman"
-                      aria-label="Clear folder filter"
-                    >
-                      ✕
-                    </button>
-                  </Badge>
+              {/* Item Type Filter Pills & Active Folder Filter Indicator */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60">
+                <div
+                  className="inline-flex items-center gap-1 bg-muted/70 p-1 rounded-xl border border-border/70"
+                  role="tablist"
+                  aria-label="Item type filter"
+                >
+                  {(
+                    [
+                      { key: 'ALL', label: t('dashboard.filters.allItems'), testId: 'item-type-filter-all' },
+                      { key: ItemType.RECORDING, label: t('dashboard.filters.recordingsOnly'), testId: 'item-type-filter-recording' },
+                      { key: ItemType.DOCUMENT, label: t('dashboard.filters.documentsOnly'), testId: 'item-type-filter-document' },
+                    ] as const
+                  ).map((pill) => {
+                    const active = itemTypeFilter === pill.key;
+                    return (
+                      <button
+                        key={pill.key}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        data-testid={pill.testId}
+                        onClick={() => setItemTypeFilter(pill.key as ItemTypeFilter)}
+                        className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-background text-primary shadow-xs'
+                            : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        {pill.label}
+                      </button>
+                    );
+                  })}
                 </div>
-              )}
+
+                {activeFolder && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-muted-foreground font-medium">Filter Folder:</span>
+                    <Badge
+                      variant="secondary"
+                      data-testid="active-folder-badge"
+                      className="gap-1.5 py-1 px-2.5 rounded-lg text-xs font-semibold bg-primary/10 text-primary border border-primary/20 flex items-center"
+                    >
+                      <FolderOpen className="w-3.5 h-3.5 shrink-0 text-primary" />
+                      <span>{activeFolder.name}</span>
+                      <button
+                        type="button"
+                        data-testid="clear-folder-filter-btn"
+                        onClick={() => useWorkspaceStore.getState().setActiveFolderId(null)}
+                        className="ml-1 text-primary hover:text-foreground cursor-pointer rounded-full p-0.5 transition-colors"
+                        title="Tampilkan semua rekaman"
+                        aria-label="Clear folder filter"
+                      >
+                        ✕
+                      </button>
+                    </Badge>
+                  </div>
+                )}
+              </div>
             </section>
 
             {/* Content Section */}
@@ -371,15 +429,19 @@ export const DashboardTemplate: React.FC = () => {
               </div>
             ) : recordings.length === 0 ? (
               <EmptyState
-                title={debouncedSearch || selectedStatus || selectedTemplate ? t('dashboard.empty.searchTitle') : t('dashboard.empty.title')}
+                title={
+                  debouncedSearch || selectedStatus || selectedTemplate || itemTypeFilter !== 'ALL'
+                    ? t('dashboard.empty.searchTitle')
+                    : t('dashboard.empty.title')
+                }
                 description={
-                  debouncedSearch || selectedStatus || selectedTemplate
+                  debouncedSearch || selectedStatus || selectedTemplate || itemTypeFilter !== 'ALL'
                     ? t('dashboard.empty.searchDescription')
                     : t('dashboard.empty.description')
                 }
                 icon={<FolderOpen className="w-8 h-8 text-primary" />}
                 action={
-                  debouncedSearch || selectedStatus || selectedTemplate ? (
+                  debouncedSearch || selectedStatus || selectedTemplate || itemTypeFilter !== 'ALL' ? (
                     <Button
                       size="sm"
                       variant="outline"
@@ -387,16 +449,20 @@ export const DashboardTemplate: React.FC = () => {
                         setSearchQuery('');
                         setSelectedStatus('');
                         setSelectedTemplate('');
+                        setItemTypeFilter('ALL');
                       }}
                     >
                       {t('dashboard.filters.reset')}
                     </Button>
                   ) : (
-                    <Button asChild size="sm" className="font-bold gap-2">
-                      <Link href="/">
-                        <Plus className="w-4 h-4" />
-                        <span>{t('dashboard.empty.action')}</span>
-                      </Link>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => setIsUploadModalOpen(true)}
+                      className="font-bold gap-2 cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>{t('dashboard.empty.action')}</span>
                     </Button>
                   )
                 }
@@ -458,11 +524,16 @@ export const DashboardTemplate: React.FC = () => {
                         }
                       );
 
+                      const isDocument = recording.item_type === ItemType.DOCUMENT;
+                      const detailHref = isDocument
+                        ? `/documents/${recording.id}`
+                        : `/recordings/${recording.id}`;
+
                       return (
                         <TableRow key={recording.id} className="hover:bg-muted/50 transition-colors">
                           <TableCell className="font-semibold text-foreground">
                             <Link
-                              href={`/recordings/${recording.id}`}
+                              href={detailHref}
                               className="hover:text-primary transition-colors line-clamp-1"
                             >
                               {recording.title || recording.original_filename}
@@ -479,6 +550,16 @@ export const DashboardTemplate: React.FC = () => {
                               >
                                 {templateName}
                               </Badge>
+                              {isDocument && (
+                                <Badge
+                                  variant="outline"
+                                  data-testid={`table-recording-type-badge-${recording.id}`}
+                                  className="text-[10px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 flex items-center gap-1"
+                                >
+                                  <FileText className="w-2.5 h-2.5 shrink-0" />
+                                  <span>{t('dashboard.badges.document')}</span>
+                                </Badge>
+                              )}
                               {recFolderName && (
                                 <Badge
                                   variant="outline"
@@ -495,7 +576,9 @@ export const DashboardTemplate: React.FC = () => {
                             <StatusPill label={pillConfig.label} status={pillConfig.status} />
                           </TableCell>
                           <TableCell className="text-xs text-muted-foreground font-medium">
-                            {formatTime(recording.duration_seconds)}
+                            {isDocument && recording.duration_seconds <= 0
+                              ? '-'
+                              : formatTime(recording.duration_seconds)}
                           </TableCell>
                           <TableCell className="text-xs text-muted-foreground">
                             {formattedDate}
@@ -503,7 +586,7 @@ export const DashboardTemplate: React.FC = () => {
                           <TableCell className="text-right">
                             <div className="flex items-center justify-end gap-1">
                               <Button asChild variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground">
-                                <Link href={`/recordings/${recording.id}`} aria-label={t('dashboard.table.viewDetail')}>
+                                <Link href={detailHref} aria-label={t('dashboard.table.viewDetail')}>
                                   <ExternalLink className="w-4 h-4" />
                                 </Link>
                               </Button>
@@ -641,6 +724,23 @@ export const DashboardTemplate: React.FC = () => {
         shareToken={shareToken}
         onToggleShare={handleToggleShare}
       />
+
+      {/* Dashboard Unified Upload Modal */}
+      <Dialog open={isUploadModalOpen} onOpenChange={setIsUploadModalOpen}>
+        <DialogContent className="sm:max-w-2xl" data-testid="dashboard-upload-dialog">
+          <DialogHeader>
+            <DialogTitle>{t('ingestion.upload.uploadModalTitle')}</DialogTitle>
+            <DialogDescription>{t('ingestion.upload.uploadModalSubtitle')}</DialogDescription>
+          </DialogHeader>
+          <UploadDropzone
+            acceptDocuments={true}
+            maxSizeMB={maxUploadSizeMB}
+            onUploadFile={handleDashboardUploadMedia}
+            onUploadDocument={handleDashboardUploadDocument}
+            onUploadComplete={handleDashboardUploadComplete}
+          />
+        </DialogContent>
+      </Dialog>
 
       {/* Multi-Meeting Ask AI Drawer */}
       <WorkspaceChatDrawer />

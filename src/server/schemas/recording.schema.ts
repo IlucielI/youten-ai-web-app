@@ -6,6 +6,7 @@ import {
   HighlightSource,
   RecordingSortBy,
   SortOrder,
+  ItemType,
 } from '../constants/recording.constant';
 import { SummaryDtoSchema } from './summary.schema';
 import { PaginationMetaSchema } from './common.schema';
@@ -164,6 +165,8 @@ export const RecordingDetailResponseSchema = z.object({
     PipelineErrorCode.ERR_PIPELINE_TIMEOUT,
   ]).nullable().optional(),
   selected_template: z.string(),
+  item_type: z.enum([ItemType.RECORDING, ItemType.DOCUMENT]).optional(),
+  mime_type: z.string().nullable().optional(),
   detected_language: z.string().nullable().optional(),
   output_language: z.string(),
   is_guest: z.boolean(),
@@ -195,8 +198,13 @@ export const RecordingListItemSchema = z.object({
   source_type: z.string(),
   status: z.string(),
   selected_template: z.string(),
+  item_type: z.enum([ItemType.RECORDING, ItemType.DOCUMENT]).optional(),
+  mime_type: z.string().nullable().optional(),
   detected_language: z.string().nullable().optional(),
   output_language: z.string(),
+  folder_id: z.string().nullable().optional(),
+  folder_name: z.string().nullable().optional(),
+  workspace_id: z.string().nullable().optional(),
   created_at: z.string(),
   updated_at: z.string(),
 });
@@ -214,6 +222,7 @@ export const RecordingFilterQuerySchema = z.object({
   template: z.string().trim().optional(),
   folder_id: z.string().trim().optional(),
   workspace_id: z.string().trim().optional(),
+  item_type: z.enum([ItemType.RECORDING, ItemType.DOCUMENT]).optional(),
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().positive().max(100).default(10),
   sort_by: z

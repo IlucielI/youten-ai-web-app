@@ -2,6 +2,7 @@ export * from './health.dto';
 export * from './response.dto';
 export * from './auth.dto';
 export * from './recording.dto';
+export * from './document.dto';
 export * from './summary.dto';
 export * from './analytics.dto';
 export * from './comment.dto';
