@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { Navbar } from '@/components/organisms/navbar';
 import { Footer } from '@/components/organisms/footer';
+import { AuthRedirectGuard } from '@/components/atoms/auth-redirect-guard';
 
 export const metadata: Metadata = {
   title: 'Autentikasi',
@@ -37,6 +38,9 @@ export default function AuthLayout({
       />
 
       {/* Main Centered Content */}
+      <Suspense fallback={null}>
+        <AuthRedirectGuard />
+      </Suspense>
       <main className="flex-1 flex items-center justify-center px-4 py-8 sm:py-14 z-10 w-full">
         <div className="w-full max-w-[520px]">
           {children}
