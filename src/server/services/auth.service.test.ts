@@ -108,6 +108,9 @@ describe('AuthService', () => {
         message: 'Verification resent',
         timestamp: new Date().toISOString(),
       }),
+      getGoogleAuthUrl: vi.fn(),
+      googleAuthCallback: vi.fn(),
+      setPassword: vi.fn(),
     };
 
     service = new AuthService(mockRepo as unknown as IAuthRepository);

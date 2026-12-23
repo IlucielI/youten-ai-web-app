@@ -185,4 +185,11 @@ describe('RegisterPage', () => {
     expect(await screen.findByTestId('auth-error-alert')).toBeInTheDocument();
     expect(screen.getByText(/Email sudah terdaftar/i)).toBeInTheDocument();
   });
+
+  it('renders Google sign-in button and divider above registration form', () => {
+    render(<RegisterPage />);
+
+    expect(screen.getByTestId('google-auth-button')).toBeInTheDocument();
+    expect(screen.getByTestId('auth-or-divider')).toBeInTheDocument();
+  });
 });

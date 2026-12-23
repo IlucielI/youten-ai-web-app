@@ -244,4 +244,35 @@ describe('LoginPage', () => {
       screen.getByText(/Email Anda berhasil diverifikasi! Silakan masuk ke akun Anda/i)
     ).toBeInTheDocument();
   });
+
+  it('renders Google sign-in button above form with divider and starts OAuth flow on click', async () => {
+    const assignMock = vi.fn();
+    Object.defineProperty(window, 'location', {
+      value: { ...window.location, assign: assignMock },
+      writable: true,
+    });
+    window.sessionStorage.clear();
+    mockClaimParam = 'rec-claim-42';
+
+    vi.spyOn(apiClient, 'apiFetch').mockResolvedValueOnce({
+      status: ResponseStatus.SUCCESS,
+      code: ResponseCode.SUCCESS,
+      message: 'OK',
+      data: { auth_url: 'https://accounts.google.com/o/oauth2/v2/auth?state=s1' },
+      timestamp: new Date().toISOString(),
+    });
+
+    render(<LoginPage />);
+
+    const googleBtn = screen.getByTestId('google-auth-button');
+    expect(googleBtn).toBeInTheDocument();
+    expect(screen.getByTestId('auth-or-divider')).toBeInTheDocument();
+
+    fireEvent.click(googleBtn);
+
+    await waitFor(() => {
+      expect(window.sessionStorage.getItem('youten_google_auth_claim')).toBe('rec-claim-42');
+      expect(assignMock).toHaveBeenCalledWith('https://accounts.google.com/o/oauth2/v2/auth?state=s1');
+    });
+  });
 });

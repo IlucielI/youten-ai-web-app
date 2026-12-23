@@ -16,6 +16,10 @@ import { Label } from '@/components/atoms/label';
 import { Button } from '@/components/atoms/button';
 import { Alert, AlertDescription } from '@/components/atoms/alert';
 import { YoutenLogo } from '@/components/atoms/youten-logo';
+import {
+  GoogleAuthButton,
+  GoogleAuthDivider,
+} from '@/components/molecules/google-auth-button/GoogleAuthButton';
 import { useLoginForm } from '@/hooks/use-login-form';
 
 export const LoginTemplate: React.FC = () => {
@@ -55,6 +59,11 @@ export const LoginTemplate: React.FC = () => {
           {t('auth.login.subtitle')}
         </CardDescription>
       </CardHeader>
+
+      <div className="mb-1">
+        <GoogleAuthButton disabled={isLoading} />
+        <GoogleAuthDivider />
+      </div>
 
       <form noValidate onSubmit={handleSubmit}>
         <CardContent className="p-0 space-y-5">

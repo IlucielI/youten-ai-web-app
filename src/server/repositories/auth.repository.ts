@@ -17,6 +17,9 @@ import {
   UserProfileResponse,
   UserResponse,
   AnonTokenResponse,
+  GoogleAuthUrlResponse,
+  GoogleAuthCallbackRequest,
+  SetPasswordRequest,
 } from '../dtos';
 import { ApiResponse, BaseResponse } from '../dtos/response.dto';
 import { ResponseStatus, ResponseCode } from '../constants';
@@ -212,6 +215,46 @@ export class AuthRepository implements IAuthRepository {
       return this.baseSuccessResponse('Password changed successfully');
     }
     return this.http.put<BaseResponse>('/v1/auth/change-password', payload);
+  }
+
+  async getGoogleAuthUrl(): Promise<ApiResponse<GoogleAuthUrlResponse>> {
+    if (this.useMock) {
+      return this.successResponse(
+        {
+          auth_url: 'https://accounts.google.com/o/oauth2/v2/auth?state=mock-state',
+          state: 'mock-state',
+        },
+        'Google authorization URL generated'
+      );
+    }
+    return this.http.get<ApiResponse<GoogleAuthUrlResponse>>('/v1/auth/google/url', {
+      allowAnonFallback: true,
+    });
+  }
+
+  async googleAuthCallback(payload: GoogleAuthCallbackRequest): Promise<ApiResponse<AuthResponse>> {
+    if (this.useMock) {
+      const data = this.mock.login({ email: 'google-user@example.com', password: 'mock-password' });
+      return this.successResponse(data, 'Logged in with Google successfully');
+    }
+    return this.http.post<ApiResponse<AuthResponse>>(
+      '/v1/auth/google/callback',
+      payload,
+      payload.anon_token
+        ? { token: payload.anon_token, allowAnonFallback: true }
+        : { allowAnonFallback: true }
+    );
+  }
+
+  async setPassword(payload: SetPasswordRequest, accessToken?: string): Promise<BaseResponse> {
+    if (this.useMock) {
+      return this.baseSuccessResponse('Password set successfully');
+    }
+    return this.http.post<BaseResponse>(
+      '/v1/auth/set-password',
+      payload,
+      accessToken ? { token: accessToken } : undefined
+    );
   }
 
   private successResponse<T>(data: T, message: string): ApiResponse<T> {

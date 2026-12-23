@@ -120,6 +120,26 @@ describe('AuthController', () => {
         message: 'Verification email sent',
         timestamp: new Date().toISOString(),
       }),
+      getGoogleAuthUrl: vi.fn().mockResolvedValue({
+        status: ResponseStatus.SUCCESS,
+        code: ResponseCode.SUCCESS,
+        message: 'Google auth URL generated',
+        data: { auth_url: 'https://accounts.google.com/o/oauth2/v2/auth?state=abc', state: 'abc' },
+        timestamp: new Date().toISOString(),
+      }),
+      googleAuthCallback: vi.fn().mockResolvedValue({
+        status: ResponseStatus.SUCCESS,
+        code: ResponseCode.SUCCESS,
+        message: 'Logged in with Google successfully',
+        data: mockAuthResponse,
+        timestamp: new Date().toISOString(),
+      }),
+      setPassword: vi.fn().mockResolvedValue({
+        status: ResponseStatus.SUCCESS,
+        code: ResponseCode.SUCCESS,
+        message: 'Password set successfully',
+        timestamp: new Date().toISOString(),
+      }),
     };
 
     controller = new AuthController(mockService);
@@ -509,6 +529,110 @@ describe('AuthController', () => {
       const res = await controller.resendVerification(req);
       expect(res.status).toBe(400);
       expect(mockService.resendVerification).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('googleAuthUrl', () => {
+    it('returns 200 with Google authorization URL', async () => {
+      const req = new Request('http://localhost/api/auth/google/url', { method: 'GET' });
+      const res = await controller.googleAuthUrl(req);
+      expect(res.status).toBe(200);
+      const json = await res.json();
+      expect(json.data.auth_url).toBe('https://accounts.google.com/o/oauth2/v2/auth?state=abc');
+      expect(mockService.getGoogleAuthUrl).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('googleAuthCallback', () => {
+    it('returns 200, passes guest cookie anon_token, sets auth cookies, and clears guest cookie', async () => {
+      const req = new Request('http://localhost/api/auth/google/callback', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          cookie: `${GUEST_COOKIE_NAME}=guest-token-999`,
+        },
+        body: JSON.stringify({
+          code: 'google-auth-code',
+          state: 'oauth-state-xyz',
+        }),
+      });
+
+      const res = await controller.googleAuthCallback(req);
+      expect(res.status).toBe(200);
+      expect(mockService.googleAuthCallback).toHaveBeenCalledWith({
+        code: 'google-auth-code',
+        state: 'oauth-state-xyz',
+        anon_token: 'guest-token-999',
+      });
+
+      const cookies = res.cookies.getAll();
+      const accessCookie = cookies.find((c) => c.name === AUTH_COOKIE_NAME);
+      const refreshCookie = cookies.find((c) => c.name === REFRESH_COOKIE_NAME);
+      const guestCookie = cookies.find((c) => c.name === GUEST_COOKIE_NAME);
+
+      expect(accessCookie?.value).toBe('jwt-access-token');
+      expect(refreshCookie?.value).toBe('jwt-refresh-token');
+      expect(guestCookie?.value).toBe('');
+      expect(guestCookie?.maxAge).toBe(0);
+    });
+
+    it('returns 400 when code or state is missing', async () => {
+      const req = new Request('http://localhost/api/auth/google/callback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: '' }),
+      });
+
+      const res = await controller.googleAuthCallback(req);
+      expect(res.status).toBe(400);
+      expect(mockService.googleAuthCallback).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('setPassword', () => {
+    it('returns 401 when AUTH_COOKIE_NAME cookie is missing', async () => {
+      const req = new Request('http://localhost/api/auth/set-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ new_password: 'Password123' }),
+      });
+
+      const res = await controller.setPassword(req);
+      expect(res.status).toBe(401);
+      expect(mockService.setPassword).not.toHaveBeenCalled();
+    });
+
+    it('returns 200 and forwards access token when authenticated', async () => {
+      const req = new Request('http://localhost/api/auth/set-password', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          cookie: `${AUTH_COOKIE_NAME}=user-jwt-token`,
+        },
+        body: JSON.stringify({ new_password: 'Password123' }),
+      });
+
+      const res = await controller.setPassword(req);
+      expect(res.status).toBe(200);
+      expect(mockService.setPassword).toHaveBeenCalledWith(
+        { new_password: 'Password123' },
+        'user-jwt-token'
+      );
+    });
+
+    it('returns 400 when new_password fails complexity rules', async () => {
+      const req = new Request('http://localhost/api/auth/set-password', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          cookie: `${AUTH_COOKIE_NAME}=user-jwt-token`,
+        },
+        body: JSON.stringify({ new_password: 'short' }),
+      });
+
+      const res = await controller.setPassword(req);
+      expect(res.status).toBe(400);
+      expect(mockService.setPassword).not.toHaveBeenCalled();
     });
   });
 });

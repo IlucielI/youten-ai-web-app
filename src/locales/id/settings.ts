@@ -55,6 +55,13 @@ export const idSettings = {
     saving: 'Memperbarui...',
     success: 'Kata sandi berhasil diperbarui!',
     failed: 'Gagal memperbarui kata sandi.',
+    googleConnectedBadge: 'Masuk dengan Google Terhubung',
+    setPasswordTitle: 'Atur Kata Sandi',
+    setPasswordSubtitle: 'Anda mendaftar menggunakan Google dan belum memiliki kata sandi. Atur kata sandi agar Anda juga dapat masuk menggunakan email.',
+    setPasswordButton: 'Atur Kata Sandi',
+    settingPassword: 'Mengatur Kata Sandi...',
+    setPasswordSuccess: 'Kata sandi berhasil diatur! Anda kini dapat masuk dengan email dan kata sandi.',
+    setPasswordFailed: 'Gagal mengatur kata sandi.',
   },
   validation: {
     nameMin: 'Nama lengkap minimal harus terdiri dari 2 karakter.',

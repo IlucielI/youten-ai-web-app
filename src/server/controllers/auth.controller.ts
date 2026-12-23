@@ -12,7 +12,10 @@ import {
   ResendVerificationRequestSchema,
   UpdateProfileRequestSchema,
   ChangePasswordRequestSchema,
+  GoogleAuthCallbackSchema,
+  SetPasswordRequestSchema,
 } from '../schemas/auth.schema';
+import { AuthResponse } from '../dtos';
 import {
   AUTH_COOKIE_NAME,
   REFRESH_COOKIE_NAME,
@@ -305,6 +308,72 @@ export class AuthController extends BaseController {
     return this.handle(req, async () => {
       const body = await this.getBody(req, ResendVerificationRequestSchema);
       return this.authService.resendVerification(body);
+    });
+  }
+
+  async googleAuthUrl(req: Request): Promise<NextResponse> {
+    return this.handle(req, async () => {
+      return this.authService.getGoogleAuthUrl();
+    });
+  }
+
+  async googleAuthCallback(req: Request): Promise<NextResponse> {
+    const requestId = this.getRequestId(req);
+    try {
+      const body = await this.getBody(req, GoogleAuthCallbackSchema);
+      const guestCookieToken = this.extractCookie(req, GUEST_COOKIE_NAME);
+
+      const payload = {
+        ...body,
+        anon_token: body.anon_token || guestCookieToken,
+      };
+
+      const result = await this.authService.googleAuthCallback(payload);
+      const response = this.success(result, { requestId });
+
+      if (result.data) {
+        this.applyAuthSessionCookies(response, result.data);
+      }
+
+      return response;
+    } catch (error) {
+      const action = this.resolveActionName(error, 'AuthController.googleAuthCallback');
+      return this.error(error, { requestId, action });
+    }
+  }
+
+  async setPassword(req: Request): Promise<NextResponse> {
+    return this.handle(req, async () => {
+      const accessToken = this.extractCookie(req, AUTH_COOKIE_NAME);
+      if (!accessToken) {
+        throw new UnauthorizedError('Authentication required');
+      }
+      const body = await this.getBody(req, SetPasswordRequestSchema);
+      return this.authService.setPassword(body, accessToken);
+    });
+  }
+
+  private extractCookie(req: Request, cookieName: string): string | undefined {
+    const cookieHeader = req.headers.get('cookie') || '';
+    const match = cookieHeader.match(new RegExp(`(?:^|;\\s*)${cookieName}=([^;]+)`));
+    return match ? match[1].trim() : undefined;
+  }
+
+  private applyAuthSessionCookies(response: NextResponse, data: AuthResponse): void {
+    if (!data.access_token) {
+      return;
+    }
+    response.cookies.set(AUTH_COOKIE_NAME, data.access_token, {
+      ...AUTH_COOKIE_CONFIG,
+      maxAge: data.expires_in || ACCESS_TOKEN_MAX_AGE,
+    });
+    response.cookies.set(REFRESH_COOKIE_NAME, data.refresh_token, {
+      ...AUTH_COOKIE_CONFIG,
+      maxAge: data.refresh_expires_in || REFRESH_TOKEN_MAX_AGE,
+    });
+    response.cookies.set(GUEST_COOKIE_NAME, '', {
+      ...AUTH_COOKIE_CONFIG,
+      maxAge: 0,
     });
   }
 }

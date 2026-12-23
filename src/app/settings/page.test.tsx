@@ -442,4 +442,68 @@ describe('SettingsPage', () => {
       expect(screen.getByText('Google Calendar')).toBeInTheDocument();
     });
   });
+
+  it('renders Set Password form without Current Password when has_password is false and submits to /api/auth/set-password', async () => {
+    useLocaleStore.setState({ locale: 'en' });
+    (useSearchParams as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
+      new URLSearchParams('tab=security')
+    );
+
+    const googleUser = {
+      ...mockUser,
+      has_password: false,
+      google_linked: true,
+    };
+
+    const apiFetchSpy = vi.spyOn(apiClient, 'apiFetch').mockImplementation((url) => {
+      if (url === '/api/auth/me') {
+        return Promise.resolve({
+          status: 'SUCCESS',
+          code: 'SUCCESS',
+          message: 'OK',
+          data: googleUser,
+          timestamp: new Date().toISOString(),
+        });
+      }
+      if (url === '/api/auth/set-password') {
+        return Promise.resolve({
+          status: 'SUCCESS',
+          code: 'SUCCESS',
+          message: 'Password set successfully',
+          timestamp: new Date().toISOString(),
+        });
+      }
+      return Promise.resolve({
+        status: 'SUCCESS',
+        code: 'SUCCESS',
+        message: 'OK',
+        data: [],
+        timestamp: new Date().toISOString(),
+      });
+    });
+
+    render(<SettingsPage />);
+
+    expect(await screen.findByTestId('google-linked-badge')).toBeInTheDocument();
+    expect(screen.queryByTestId('input-old-password')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByTestId('input-new-password'), {
+      target: { value: 'NewSecret123' },
+    });
+    fireEvent.change(screen.getByTestId('input-confirm-password'), {
+      target: { value: 'NewSecret123' },
+    });
+
+    fireEvent.click(screen.getByTestId('button-set-password'));
+
+    await waitFor(() => {
+      expect(apiFetchSpy).toHaveBeenCalledWith(
+        '/api/auth/set-password',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ new_password: 'NewSecret123' }),
+        })
+      );
+    });
+  });
 });

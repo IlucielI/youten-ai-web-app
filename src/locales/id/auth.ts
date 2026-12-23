@@ -99,4 +99,17 @@ export const idAuth = {
     invalidOrExpiredToken: 'Tautan verifikasi tidak valid atau telah kedaluwarsa.',
     resendFailed: 'Gagal mengirim ulang kode verifikasi.',
   },
+  google: {
+    continueWithGoogle: 'Lanjutkan dengan Google',
+    orDivider: 'atau',
+    redirecting: 'Mengalihkan ke Google...',
+    initFailed: 'Gagal memulai masuk dengan Google. Silakan coba lagi.',
+    callbackLoadingTitle: 'Menyelesaikan Masuk dengan Google...',
+    callbackLoadingDesc: 'Mohon tunggu sebentar, kami sedang memverifikasi akun Google dan menyiapkan sesi Anda.',
+    callbackErrorTitle: 'Gagal Masuk dengan Google',
+    callbackMissingParams: 'Kode otorisasi atau state dari Google tidak ditemukan.',
+    callbackDenied: 'Proses masuk dengan Google dibatalkan atau ditolak.',
+    callbackGenericError: 'Tidak dapat menyelesaikan masuk dengan Google. Silakan coba lagi.',
+    backToLogin: 'Kembali ke Halaman Masuk',
+  },
 };
