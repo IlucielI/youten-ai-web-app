@@ -46,6 +46,14 @@ vi.mock('@/components/organisms/analytics-cards', () => ({
 vi.mock('@/components/organisms/chat-panel', () => ({
   ChatPanel: () => <div data-testid="mock-chat-panel" />,
 }));
+vi.mock('@/components/organisms/context-files-panel', () => ({
+  ContextFilesPanel: ({ recordingId }: { recordingId: string }) => (
+    <div data-testid="mock-context-files-panel">{recordingId}</div>
+  ),
+}));
+vi.mock('@/lib/documents-api', () => ({
+  listRecordingAttachments: vi.fn().mockResolvedValue([]),
+}));
 vi.mock('@/components/organisms/regenerate-modal', () => ({
   RegenerateModal: () => null,
 }));
@@ -159,5 +167,9 @@ describe('RecordingDetailTemplate visuals integration', () => {
 
     fireEvent.click(screen.getByTestId('keyframe-seek-btn-kf-detail-1'));
     expect(seekMock).toHaveBeenCalledWith(125);
+
+    fireEvent.click(screen.getByTestId('tab-trigger-context'));
+    expect(screen.getByTestId('context-tab-content')).toBeInTheDocument();
+    expect(screen.getByTestId('mock-context-files-panel')).toHaveTextContent('rec-1');
   });
 });

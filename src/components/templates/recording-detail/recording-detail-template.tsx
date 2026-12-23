@@ -24,6 +24,13 @@ import { RecordingTabs } from '@/components/molecules/recording-tabs';
 import { GuestWarningBanner } from '@/components/molecules/guest-warning-banner';
 import { TranscriptCanvas } from '@/components/organisms/transcript-canvas';
 import { VisualKeyframesGallery } from '@/components/organisms/visual-keyframes-gallery';
+import { ContextFilesPanel } from '@/components/organisms/context-files-panel';
+import { apiFetch } from '@/lib/api-client';
+import { getStoredGuestToken } from '@/lib/export-recording';
+import type { ApiResponse } from '@/server/dtos/response.dto';
+import type { RecordingAttachmentsResponse } from '@/server/dtos/document.dto';
+import { useTokenStore } from '@/stores/token.store';
+import { useWorkspaceStore } from '@/stores/workspace.store';
 import { useTranslation } from '@/locales';
 import { cn } from '@/lib/utils';
 import { usePlayerStore } from '@/stores/player.store';
@@ -96,7 +103,36 @@ export const RecordingDetailTemplate: React.FC<RecordingDetailTemplateProps> = (
   const currentTime = usePlayerStore((state) => state.currentTime);
   const seek = usePlayerStore((state) => state.seek);
   const addUserMessage = useChatStore((state) => state.addUserMessage);
+  const getGuestToken = useTokenStore((state) => state.getGuestToken);
+  const activeWorkspace = useWorkspaceStore((state) => state.activeWorkspace);
   const [isEditingSummary, setIsEditingSummary] = React.useState(false);
+  const [contextFilesCount, setContextFilesCount] = React.useState<number>(0);
+
+  const ownershipToken = recording?.id
+    ? getGuestToken(recording.id) || getStoredGuestToken(recording.id) || undefined
+    : undefined;
+  const isViewer = (activeWorkspace?.role ?? '').toUpperCase() === 'VIEWER';
+  const canWriteContextFiles = Boolean(recording?.is_guest) || !isViewer;
+
+  React.useEffect(() => {
+    if (!recording?.id) return;
+    let isMounted = true;
+    apiFetch<ApiResponse<RecordingAttachmentsResponse>>(
+      `/api/recordings/${recording.id}/attachments`,
+      ownershipToken ? { headers: { 'x-ownership-token': ownershipToken } } : undefined
+    )
+      .then((res) => {
+        if (!isMounted) return;
+        const items = res?.data?.attachments;
+        setContextFilesCount(Array.isArray(items) ? items.length : 0);
+      })
+      .catch(() => {
+        if (isMounted) setContextFilesCount(0);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [recording?.id, ownershipToken]);
 
   React.useEffect(() => {
     setIsEditingSummary(false);
@@ -203,6 +239,7 @@ export const RecordingDetailTemplate: React.FC<RecordingDetailTemplateProps> = (
                 segmentsCount={recording.segments?.length}
                 chaptersCount={recording.chapters?.length}
                 keyframesCount={keyframes.length}
+                contextFilesCount={contextFilesCount}
                 className="mb-6"
               />
 
@@ -320,6 +357,21 @@ export const RecordingDetailTemplate: React.FC<RecordingDetailTemplateProps> = (
                   isLoading={isKeyframesLoading}
                   currentTime={currentTime}
                   onSeek={(time) => seek(time)}
+                />
+              </TabsContent>
+
+              {/* Tab 5: Context Files */}
+              <TabsContent
+                value="context"
+                data-testid="context-tab-content"
+                className="space-y-4 mt-0"
+              >
+                <ContextFilesPanel
+                  recordingId={recording.id}
+                  isGuest={Boolean(recording.is_guest)}
+                  ownershipToken={ownershipToken}
+                  canWrite={canWriteContextFiles}
+                  onAttachmentsChange={(items) => setContextFilesCount(items.length)}
                 />
               </TabsContent>
 
