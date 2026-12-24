@@ -20,6 +20,7 @@ import {
   AUTH_COOKIE_NAME,
   REFRESH_COOKIE_NAME,
   GUEST_COOKIE_NAME,
+  WORKSPACE_COOKIE_NAME,
   AUTH_COOKIE_CONFIG,
   ACCESS_TOKEN_MAX_AGE,
   REFRESH_TOKEN_MAX_AGE,
@@ -67,20 +68,8 @@ export class AuthController extends BaseController {
       const result = await this.authService.register(payload);
 
       const response = this.success(result, { requestId, status: 201 });
-      if (result.data?.access_token) {
-        response.cookies.set(AUTH_COOKIE_NAME, result.data.access_token, {
-          ...AUTH_COOKIE_CONFIG,
-          maxAge: result.data.expires_in || ACCESS_TOKEN_MAX_AGE,
-        });
-        response.cookies.set(REFRESH_COOKIE_NAME, result.data.refresh_token, {
-          ...AUTH_COOKIE_CONFIG,
-          maxAge: result.data.refresh_expires_in || REFRESH_TOKEN_MAX_AGE,
-        });
-        // Clear guest cookie upon successful registration/claim
-        response.cookies.set(GUEST_COOKIE_NAME, '', {
-          ...AUTH_COOKIE_CONFIG,
-          maxAge: 0,
-        });
+      if (result.data) {
+        this.applyAuthSessionCookies(response, result.data);
       }
       return response;
     } catch (error) {
@@ -106,19 +95,7 @@ export class AuthController extends BaseController {
 
       const response = this.success(result, { requestId });
       if (result.data) {
-        response.cookies.set(AUTH_COOKIE_NAME, result.data.access_token, {
-          ...AUTH_COOKIE_CONFIG,
-          maxAge: result.data.expires_in || ACCESS_TOKEN_MAX_AGE,
-        });
-        response.cookies.set(REFRESH_COOKIE_NAME, result.data.refresh_token, {
-          ...AUTH_COOKIE_CONFIG,
-          maxAge: result.data.refresh_expires_in || REFRESH_TOKEN_MAX_AGE,
-        });
-        // Clear guest cookie upon successful login/claim
-        response.cookies.set(GUEST_COOKIE_NAME, '', {
-          ...AUTH_COOKIE_CONFIG,
-          maxAge: 0,
-        });
+        this.applyAuthSessionCookies(response, result.data);
       }
       return response;
     } catch (error) {
@@ -170,14 +147,7 @@ export class AuthController extends BaseController {
       const action = this.resolveActionName(error, 'AuthController.refreshToken');
       const response = this.error(error, { requestId, action });
       if (error instanceof UnauthorizedError || error instanceof ForbiddenError) {
-        response.cookies.set(AUTH_COOKIE_NAME, '', {
-          ...AUTH_COOKIE_CONFIG,
-          maxAge: 0,
-        });
-        response.cookies.set(REFRESH_COOKIE_NAME, '', {
-          ...AUTH_COOKIE_CONFIG,
-          maxAge: 0,
-        });
+        this.clearAuthSessionCookies(response);
       }
       return response;
     }
@@ -197,11 +167,7 @@ export class AuthController extends BaseController {
       }
 
       if (!refreshToken) {
-        const cookieHeader = req.headers.get('cookie') || '';
-        const match = cookieHeader.match(new RegExp(`${REFRESH_COOKIE_NAME}=([^;]+)`));
-        if (match) {
-          refreshToken = match[1];
-        }
+        refreshToken = this.extractCookie(req, REFRESH_COOKIE_NAME) || '';
       }
 
       let result;
@@ -218,26 +184,12 @@ export class AuthController extends BaseController {
       }
 
       const response = this.success(result, { requestId });
-      response.cookies.set(AUTH_COOKIE_NAME, '', {
-        ...AUTH_COOKIE_CONFIG,
-        maxAge: 0,
-      });
-      response.cookies.set(REFRESH_COOKIE_NAME, '', {
-        ...AUTH_COOKIE_CONFIG,
-        maxAge: 0,
-      });
+      this.clearAuthSessionCookies(response);
       return response;
     } catch (error) {
       const action = this.resolveActionName(error, 'AuthController.logout');
       const response = this.error(error, { requestId, action });
-      response.cookies.set(AUTH_COOKIE_NAME, '', {
-        ...AUTH_COOKIE_CONFIG,
-        maxAge: 0,
-      });
-      response.cookies.set(REFRESH_COOKIE_NAME, '', {
-        ...AUTH_COOKIE_CONFIG,
-        maxAge: 0,
-      });
+      this.clearAuthSessionCookies(response);
       return response;
     }
   }
@@ -283,19 +235,8 @@ export class AuthController extends BaseController {
       const result = await this.authService.verifyEmail(body);
 
       const response = this.success(result, { requestId, status: 200 });
-      if (result.data?.access_token) {
-        response.cookies.set(AUTH_COOKIE_NAME, result.data.access_token, {
-          ...AUTH_COOKIE_CONFIG,
-          maxAge: result.data.expires_in || ACCESS_TOKEN_MAX_AGE,
-        });
-        response.cookies.set(REFRESH_COOKIE_NAME, result.data.refresh_token, {
-          ...AUTH_COOKIE_CONFIG,
-          maxAge: result.data.refresh_expires_in || REFRESH_TOKEN_MAX_AGE,
-        });
-        response.cookies.set(GUEST_COOKIE_NAME, '', {
-          ...AUTH_COOKIE_CONFIG,
-          maxAge: 0,
-        });
+      if (result.data) {
+        this.applyAuthSessionCookies(response, result.data);
       }
       return response;
     } catch (error) {
@@ -375,6 +316,19 @@ export class AuthController extends BaseController {
       ...AUTH_COOKIE_CONFIG,
       maxAge: 0,
     });
+    response.cookies.delete(WORKSPACE_COOKIE_NAME);
+  }
+
+  private clearAuthSessionCookies(response: NextResponse): void {
+    response.cookies.set(AUTH_COOKIE_NAME, '', {
+      ...AUTH_COOKIE_CONFIG,
+      maxAge: 0,
+    });
+    response.cookies.set(REFRESH_COOKIE_NAME, '', {
+      ...AUTH_COOKIE_CONFIG,
+      maxAge: 0,
+    });
+    response.cookies.delete(WORKSPACE_COOKIE_NAME);
   }
 }
 

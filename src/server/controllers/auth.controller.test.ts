@@ -4,7 +4,7 @@ import { IAuthService } from '../services/auth.service.interface';
 import { UnauthorizedError } from '../errors/app.error';
 import { ResponseStatus, ResponseCode } from '../constants';
 import { UserStatus } from '../constants/recording.constant';
-import { AUTH_COOKIE_NAME, REFRESH_COOKIE_NAME, GUEST_COOKIE_NAME } from '../constants/auth.constant';
+import { AUTH_COOKIE_NAME, REFRESH_COOKIE_NAME, GUEST_COOKIE_NAME, WORKSPACE_COOKIE_NAME } from '../constants/auth.constant';
 
 describe('AuthController', () => {
   let controller: AuthController;
@@ -321,8 +321,10 @@ describe('AuthController', () => {
       const cookies = res.cookies.getAll();
       const accessCookie = cookies.find((c) => c.name === AUTH_COOKIE_NAME);
       const refreshCookie = cookies.find((c) => c.name === REFRESH_COOKIE_NAME);
+      const workspaceCookie = cookies.find((c) => c.name === WORKSPACE_COOKIE_NAME);
       expect(accessCookie?.maxAge).toBe(0);
       expect(refreshCookie?.maxAge).toBe(0);
+      expect(workspaceCookie?.value).toBe('');
     });
   });
 
