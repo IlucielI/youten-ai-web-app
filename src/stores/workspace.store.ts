@@ -48,6 +48,12 @@ function getCookie(name: string): string | null {
   return match ? decodeURIComponent(match[3]) : null;
 }
 
+function clearWorkspaceCookie(): void {
+  if (typeof document !== 'undefined') {
+    document.cookie = `${WORKSPACE_COOKIE_NAME}=; path=/; max-age=0; SameSite=Lax;`;
+  }
+}
+
 export const useWorkspaceStore = create<WorkspaceStore>()(
   devtools(
     (set, get) => ({
@@ -57,40 +63,38 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
         set({ isLoading: true }, false, 'workspace/fetchWorkspacesStart');
         try {
           const res = await apiFetch<ApiResponse<WorkspaceDTO[]>>('/api/workspaces');
-          if (res && res.data) {
-            const workspaces = res.data;
-            let current = get().activeWorkspace;
-
-            const cookieWsId = getCookie(WORKSPACE_COOKIE_NAME);
-            if (cookieWsId) {
-              const matched = workspaces.find((w) => w.id === cookieWsId);
-              if (matched) {
-                current = matched;
-              }
-            }
-
-            if (!current && workspaces.length > 0) {
-              current = workspaces[0];
-            }
-
-            set(
-              {
-                workspaces,
-                activeWorkspace: current,
-                isLoading: false,
-                isInitialized: true,
-              },
-              false,
-              'workspace/fetchWorkspacesSuccess'
-            );
-
-            if (current) {
-              await get().setActiveWorkspace(current);
-            }
-            return workspaces;
+          if (!res?.data) {
+            set({ isLoading: false, isInitialized: true }, false, 'workspace/fetchWorkspacesEmpty');
+            return [];
           }
-          set({ isLoading: false, isInitialized: true }, false, 'workspace/fetchWorkspacesEmpty');
-          return [];
+
+          const workspaces = res.data;
+          const existing = get().activeWorkspace;
+          let current = existing && workspaces.some((w) => w.id === existing.id) ? existing : null;
+
+          const cookieWsId = getCookie(WORKSPACE_COOKIE_NAME);
+          const matched = cookieWsId ? workspaces.find((w) => w.id === cookieWsId) : undefined;
+          if (matched) {
+            current = matched;
+          }
+
+          if (!current && workspaces.length > 0) {
+            current = workspaces[0];
+          }
+
+          set(
+            {
+              workspaces,
+              activeWorkspace: current,
+              isLoading: false,
+              isInitialized: true,
+            },
+            false,
+            'workspace/fetchWorkspacesSuccess'
+          );
+
+          await get().setActiveWorkspace(current);
+          return workspaces;
         } catch {
           set({ isLoading: false, isInitialized: true }, false, 'workspace/fetchWorkspacesError');
           return [];
@@ -103,7 +107,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
           if (ws) {
             document.cookie = `${WORKSPACE_COOKIE_NAME}=${ws.id}; path=/; max-age=2592000; SameSite=Lax;`;
           } else {
-            document.cookie = `${WORKSPACE_COOKIE_NAME}=; path=/; max-age=0; SameSite=Lax;`;
+            clearWorkspaceCookie();
           }
         }
         try {
@@ -191,7 +195,10 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
         }
       },
 
-      reset: () => set(initialWorkspaceState, false, 'workspace/reset'),
+      reset: () => {
+        clearWorkspaceCookie();
+        set(initialWorkspaceState, false, 'workspace/reset');
+      },
     }),
     { name: 'WorkspaceStore' }
   )

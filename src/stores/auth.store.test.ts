@@ -117,4 +117,56 @@ describe('AuthStore', () => {
     expect(spy).toHaveBeenCalledWith('/api/auth/logout', { method: 'POST' });
     expect(useAuthStore.getState().user).toBeNull();
   });
+
+  it('resets workspace store when switching to a different user', async () => {
+    const { useWorkspaceStore } = await import('@/stores/workspace.store');
+    useWorkspaceStore.setState({
+      activeWorkspace: {
+        id: 'ws-user-1',
+        name: 'WS 1',
+        slug: 'ws-1',
+        owner_id: 'user-1',
+        role: 'owner',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      },
+      isInitialized: true,
+    });
+
+    useAuthStore.getState().setUser({
+      id: 'user-1',
+      email: 'u1@youten.ai',
+      full_name: 'User 1',
+      status: 'active',
+      role_id: 'role-1',
+      role_code: 'PRO',
+      role_name: 'Pro Member',
+      permissions: [],
+      daily_quota: 10,
+      quota_used_today: 0,
+      quota_remaining: 10,
+      email_verified: true,
+      created_at: new Date().toISOString(),
+    });
+
+    // Switch to user-2
+    useAuthStore.getState().setUser({
+      id: 'user-2',
+      email: 'u2@youten.ai',
+      full_name: 'User 2',
+      status: 'active',
+      role_id: 'role-1',
+      role_code: 'PRO',
+      role_name: 'Pro Member',
+      permissions: [],
+      daily_quota: 10,
+      quota_used_today: 0,
+      quota_remaining: 10,
+      email_verified: true,
+      created_at: new Date().toISOString(),
+    });
+
+    expect(useWorkspaceStore.getState().activeWorkspace).toBeNull();
+    expect(useWorkspaceStore.getState().isInitialized).toBe(false);
+  });
 });
