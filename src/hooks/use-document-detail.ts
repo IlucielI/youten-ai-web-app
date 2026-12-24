@@ -4,7 +4,18 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api-client';
-import { getDocumentDownloadUrl } from '@/lib/documents-api';
+import {
+  activateDocumentSummary,
+  deleteDocument,
+  getDocumentChatHistory,
+  getDocumentDetail,
+  getDocumentDownloadUrl,
+  listDocumentSummaries,
+  regenerateDocumentSummary,
+  retryDocument,
+  toggleDocumentShare,
+  updateDocumentSummary,
+} from '@/lib/documents-api';
 import { claimSingleRecording } from '@/lib/claim';
 import { exportRecordingFile, getStoredGuestToken } from '@/lib/export-recording';
 import { useTranslation } from '@/locales';
@@ -18,9 +29,7 @@ import type { ApiResponse } from '@/server/dtos/response.dto';
 import type { RecordingDetailDto } from '@/server/schemas/recording.schema';
 import type { SummaryData } from '@/components/organisms/summary-viewer';
 import type { SummaryVersionItem } from '@/components/molecules/summary-version-tabs';
-import type { SummaryVersionResponse } from '@/server/dtos/summary.dto';
 import type { UserProfileResponse } from '@/server/dtos/auth.dto';
-import type { ChatMessageResponseDto } from '@/server/schemas/chat.schema';
 
 export type DocumentDetailTabKey = 'summary' | 'extracted_text';
 
@@ -37,8 +46,10 @@ function resolveOwnershipToken(documentId: string): string | undefined {
   return undefined;
 }
 
-function buildOwnershipHeaders(ownershipToken?: string): Record<string, string> | undefined {
-  return ownershipToken ? { 'x-ownership-token': ownershipToken } : undefined;
+function buildProgressSseUrl(documentId: string, ownershipToken?: string): string {
+  return ownershipToken
+    ? `/api/documents/${documentId}/progress?token=${encodeURIComponent(ownershipToken)}`
+    : `/api/documents/${documentId}/progress`;
 }
 
 export function useDocumentDetail(documentId: string) {
@@ -59,7 +70,6 @@ export function useDocumentDetail(documentId: string) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<DocumentDetailTabKey>('summary');
 
-  // Summary versions & regenerate state
   const [allSummaries, setAllSummaries] = useState<SummaryData[]>([]);
   const [summaryVersions, setSummaryVersions] = useState<SummaryVersionItem[]>([]);
   const [selectedVersionId, setSelectedVersionId] = useState<string>('');
@@ -69,22 +79,18 @@ export function useDocumentDetail(documentId: string) {
   const [isUpdatingSummary, setIsUpdatingSummary] = useState<boolean>(false);
   const [activeSummaryData, setActiveSummaryData] = useState<SummaryData | null>(null);
 
-  // Share Dialog State
   const [isShareOpen, setIsShareOpen] = useState<boolean>(false);
   const [isShared, setIsShared] = useState<boolean>(false);
   const [shareToken, setShareToken] = useState<string | null>(null);
 
-  // Export Menu State
   const [isExportOpen, setIsExportOpen] = useState<boolean>(false);
 
-  // Download, Delete, Retry State
   const [isDownloading, setIsDownloading] = useState<boolean>(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState<boolean>(false);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
   const [isRetrying, setIsRetrying] = useState<boolean>(false);
   const [pollTrigger, setPollTrigger] = useState<number>(0);
 
-  // Auth & Claim State
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
   const [isClaiming, setIsClaiming] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<UserProfileResponse | null>(null);
@@ -98,7 +104,6 @@ export function useDocumentDetail(documentId: string) {
   const hydrateCompletedDocument = useCallback(
     (data: RecordingDetailDto, isMountedRef: { current: boolean }) => {
       const ownershipToken = resolveOwnershipToken(documentId);
-      const headers = buildOwnershipHeaders(ownershipToken);
 
       setRecordingIdChat(documentId);
       const savedSessionId =
@@ -108,22 +113,17 @@ export function useDocumentDetail(documentId: string) {
 
       if (savedSessionId) {
         setSessionId(savedSessionId);
-        apiFetch<ApiResponse<ChatMessageResponseDto[]>>(
-          `/api/recordings/${documentId}/chat?session_id=${savedSessionId}`,
-          { headers }
-        )
-          .then((chatRes) => {
-            if (!isMountedRef.current) return;
-            if (Array.isArray(chatRes?.data) && chatRes.data.length > 0) {
-              setMessages(
-                chatRes.data.map((m) => ({
-                  id: m.id,
-                  role: m.role as ChatRole,
-                  content: m.content,
-                  timestamp: m.created_at,
-                }))
-              );
-            }
+        getDocumentChatHistory(documentId, savedSessionId, ownershipToken)
+          .then((messages) => {
+            if (!isMountedRef.current || messages.length === 0) return;
+            setMessages(
+              messages.map((m) => ({
+                id: m.id,
+                role: m.role as ChatRole,
+                content: m.content,
+                timestamp: m.created_at,
+              }))
+            );
           })
           .catch(() => {
             // Ignore failure restoring chat history
@@ -156,15 +156,11 @@ export function useDocumentDetail(documentId: string) {
         ]);
       }
 
-      apiFetch<ApiResponse<SummaryVersionResponse[]>>(
-        `/api/recordings/${documentId}/summaries`,
-        { headers }
-      )
-        .then((versionsRes) => {
-          if (!isMountedRef.current) return;
-          if (!versionsRes?.data || versionsRes.data.length === 0) return;
+      listDocumentSummaries(documentId, ownershipToken)
+        .then((versions) => {
+          if (!isMountedRef.current || versions.length === 0) return;
 
-          const fullSummaries: SummaryData[] = versionsRes.data.map((item) => ({
+          const fullSummaries: SummaryData[] = versions.map((item) => ({
             id: item.id,
             version: item.version,
             template_category: item.template_category,
@@ -198,51 +194,138 @@ export function useDocumentDetail(documentId: string) {
     [documentId, setRecordingIdChat, setSessionId, setMessages]
   );
 
-  // Fetch & poll document until COMPLETED or FAILED
+  // Fetch document & subscribe to SSE progress (with polling fallback) until COMPLETED or FAILED
   useEffect(() => {
     if (!documentId) return;
 
+    setDocument(null);
+    setErrorMessage(null);
+    setIsLoading(true);
+    setAllSummaries([]);
+    setSummaryVersions([]);
+    setSelectedVersionId('');
+    setActiveSummaryData(null);
+    setIsShared(false);
+    setShareToken(null);
+
     const isMountedRef = { current: true };
     let pollTimer: ReturnType<typeof setTimeout> | null = null;
+    let eventSource: EventSource | null = null;
     let hasHydratedCompleted = false;
 
-    const fetchDocument = async () => {
+    const closeEventSource = () => {
+      if (!eventSource) return;
+      eventSource.close();
+      eventSource = null;
+    };
+
+    const scheduleFallbackPoll = () => {
+      if (!isMountedRef.current || pollTimer) return;
+      pollTimer = setTimeout(() => {
+        pollTimer = null;
+        void fetchDocument();
+      }, POLL_INTERVAL_MS);
+    };
+
+    const subscribeProgressSse = (ownershipToken?: string) => {
+      if (typeof window === 'undefined' || !window.EventSource) {
+        scheduleFallbackPoll();
+        return;
+      }
+
+      closeEventSource();
+      eventSource = new EventSource(buildProgressSseUrl(documentId, ownershipToken));
+
+      const handleProgress = (event: MessageEvent) => {
+        if (!isMountedRef.current) return;
+        let payload: {
+          status?: string;
+          error_code?: string;
+          error_message?: string;
+          errorCode?: string;
+          errorMessage?: string;
+        };
+        try {
+          payload = JSON.parse(event.data);
+        } catch {
+          return;
+        }
+
+        if (payload.status === RecordingStatus.COMPLETED) {
+          closeEventSource();
+          void fetchDocument(true);
+          return;
+        }
+
+        if (payload.status === RecordingStatus.FAILED) {
+          closeEventSource();
+          setDocument((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  status: RecordingStatus.FAILED,
+                  error_code: (payload.error_code || payload.errorCode || prev.error_code) as RecordingDetailDto['error_code'],
+                  error_message:
+                    payload.error_message || payload.errorMessage || prev.error_message,
+                }
+              : prev
+          );
+          return;
+        }
+
+        if (payload.status) {
+          setDocument((prev) => (prev ? { ...prev, status: payload.status as RecordingStatus } : prev));
+        }
+      };
+
+      eventSource.onmessage = handleProgress;
+      if (typeof eventSource.addEventListener === 'function') {
+        eventSource.addEventListener('progress', handleProgress as EventListener);
+      }
+
+      eventSource.onerror = () => {
+        closeEventSource();
+        scheduleFallbackPoll();
+      };
+    };
+
+    const fetchDocument = async (isPostSseRefetch = false) => {
       const ownershipToken = resolveOwnershipToken(documentId);
-      const headers = buildOwnershipHeaders(ownershipToken);
 
       try {
-        const res = await apiFetch<ApiResponse<RecordingDetailDto>>(
-          `/api/recordings/${documentId}`,
-          { headers }
-        );
+        const data = await getDocumentDetail(documentId, ownershipToken);
         if (!isMountedRef.current) return;
-        if (!res.data) {
+        if (!data) {
           throw new Error(
             localeRef.current === 'en' ? 'Document not found.' : 'Dokumen tidak ditemukan.'
           );
         }
 
-        const data = res.data;
         setDocument(data);
         setIsLoading(false);
 
-        if (data.status === RecordingStatus.COMPLETED && !hasHydratedCompleted) {
-          hasHydratedCompleted = true;
-          hydrateCompletedDocument(data, isMountedRef);
+        if (data.status === RecordingStatus.COMPLETED) {
+          if (!hasHydratedCompleted) {
+            hasHydratedCompleted = true;
+            hydrateCompletedDocument(data, isMountedRef);
+          }
           return;
         }
 
-        if (
-          data.status !== RecordingStatus.COMPLETED &&
-          data.status !== RecordingStatus.FAILED
-        ) {
-          pollTimer = setTimeout(() => {
-            void fetchDocument();
-          }, POLL_INTERVAL_MS);
+        if (data.status === RecordingStatus.FAILED) {
+          return;
+        }
+
+        if (!eventSource) {
+          subscribeProgressSse(ownershipToken);
         }
       } catch (err: unknown) {
         if (!isMountedRef.current) return;
         setIsLoading(false);
+        if (isPostSseRefetch) {
+          scheduleFallbackPoll();
+          return;
+        }
         const msg =
           err instanceof Error
             ? err.message
@@ -257,6 +340,7 @@ export function useDocumentDetail(documentId: string) {
 
     return () => {
       isMountedRef.current = false;
+      closeEventSource();
       if (pollTimer) clearTimeout(pollTimer);
     };
   }, [documentId, hydrateCompletedDocument, pollTrigger]);
@@ -321,10 +405,7 @@ export function useDocumentDetail(documentId: string) {
     setIsDeleting(true);
     try {
       const ownershipToken = resolveOwnershipToken(documentId);
-      await apiFetch(`/api/recordings/${documentId}`, {
-        method: 'DELETE',
-        headers: buildOwnershipHeaders(ownershipToken),
-      });
+      await deleteDocument(documentId, ownershipToken);
       toast.success(t('documents.detail.deleteSuccess'));
       setIsDeleteOpen(false);
       routerRef.current.push(isLoggedIn ? '/dashboard' : '/');
@@ -340,11 +421,7 @@ export function useDocumentDetail(documentId: string) {
     setIsRetrying(true);
     try {
       const ownershipToken = resolveOwnershipToken(documentId);
-      await apiFetch(`/api/recordings/${documentId}/retry`, {
-        method: 'POST',
-        headers: buildOwnershipHeaders(ownershipToken),
-        body: JSON.stringify(ownershipToken ? { ownership_token: ownershipToken } : {}),
-      });
+      await retryDocument(documentId, ownershipToken);
       setDocument((prev) =>
         prev ? { ...prev, status: RecordingStatus.QUEUED, error_code: null, error_message: null } : prev
       );
@@ -374,15 +451,9 @@ export function useDocumentDetail(documentId: string) {
       try {
         setIsActivatingVersion(true);
         const ownershipToken = resolveOwnershipToken(documentId);
-        const res = await apiFetch<ApiResponse<SummaryVersionResponse>>(
-          `/api/recordings/${documentId}/summaries/${versionId}/activate`,
-          {
-            method: 'PATCH',
-            headers: buildOwnershipHeaders(ownershipToken),
-          }
-        );
+        const activated = await activateDocumentSummary(documentId, versionId, ownershipToken);
 
-        if (res.data) {
+        if (activated) {
           setAllSummaries((prev) => prev.map((s) => ({ ...s, is_active: s.id === versionId })));
           setSummaryVersions((prev) => prev.map((v) => ({ ...v, is_active: v.id === versionId })));
           setActiveSummaryData((prev) =>
@@ -390,8 +461,8 @@ export function useDocumentDetail(documentId: string) {
           );
           toast.success(
             localeRef.current === 'en'
-              ? `Version ${res.data.version} set as active!`
-              : `Versi ${res.data.version} berhasil dijadikan versi aktif!`
+              ? `Version ${activated.version} set as active!`
+              : `Versi ${activated.version} berhasil dijadikan versi aktif!`
           );
         }
       } catch (err: unknown) {
@@ -419,22 +490,19 @@ export function useDocumentDetail(documentId: string) {
       try {
         setIsUpdatingSummary(true);
         const ownershipToken = resolveOwnershipToken(documentId);
-        const res = await apiFetch<ApiResponse<SummaryVersionResponse>>(
-          `/api/recordings/${documentId}/summaries/${versionId}`,
+        const updated = await updateDocumentSummary(
+          documentId,
+          versionId,
           {
-            method: 'PATCH',
-            headers: buildOwnershipHeaders(ownershipToken),
-            body: JSON.stringify({
-              structured_data: payload.structured_data,
-              ...(payload.markdown_content !== undefined
-                ? { markdown_content: payload.markdown_content }
-                : {}),
-              ...(ownershipToken ? { ownership_token: ownershipToken } : {}),
-            }),
-          }
+            structured_data: payload.structured_data,
+            ...(payload.markdown_content !== undefined
+              ? { markdown_content: payload.markdown_content }
+              : {}),
+            ...(ownershipToken ? { ownership_token: ownershipToken } : {}),
+          },
+          ownershipToken
         );
 
-        const updated = res.data;
         if (!updated) return null;
 
         setAllSummaries((prev) =>
@@ -494,23 +562,19 @@ export function useDocumentDetail(documentId: string) {
       try {
         setIsRegenerating(true);
         const ownershipToken = resolveOwnershipToken(documentId);
-        const res = await apiFetch<ApiResponse<SummaryVersionResponse>>(
-          `/api/recordings/${documentId}/regenerate`,
+        const regenerated = await regenerateDocumentSummary(
+          documentId,
           {
-            method: 'POST',
-            headers: buildOwnershipHeaders(ownershipToken),
-            body: JSON.stringify({
-              template_category: payload.templateCategory,
-              custom_angle: payload.customAngle,
-              ...(payload.outputLanguage ? { output_language: payload.outputLanguage } : {}),
-              ...(payload.targetAudience ? { target_audience: payload.targetAudience } : {}),
-              ...(ownershipToken ? { ownership_token: ownershipToken } : {}),
-            }),
-          }
+            template_category: payload.templateCategory,
+            custom_angle: payload.customAngle,
+            ...(payload.outputLanguage ? { output_language: payload.outputLanguage } : {}),
+            ...(payload.targetAudience ? { target_audience: payload.targetAudience } : {}),
+            ...(ownershipToken ? { ownership_token: ownershipToken } : {}),
+          },
+          ownershipToken
         );
 
-        if (res.data) {
-          const regenerated = res.data;
+        if (regenerated) {
           const newSummary: SummaryData = {
             id: regenerated.id,
             version: regenerated.version,
@@ -564,17 +628,12 @@ export function useDocumentDetail(documentId: string) {
       if (!documentId) return;
 
       try {
-        const res = await apiFetch<ApiResponse<{ is_share_enabled: boolean; share_token?: string }>>(
-          `/api/recordings/${documentId}/share`,
-          {
-            method: 'PATCH',
-            body: JSON.stringify({ is_share_enabled: enable }),
-          }
-        );
+        const ownershipToken = resolveOwnershipToken(documentId);
+        const data = await toggleDocumentShare(documentId, enable, ownershipToken);
 
-        if (res.data) {
-          setIsShared(res.data.is_share_enabled);
-          setShareToken(res.data.share_token || null);
+        if (data) {
+          setIsShared(data.is_share_enabled);
+          setShareToken(data.share_token || null);
           toast.success(
             enable
               ? localeRef.current === 'en'

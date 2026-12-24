@@ -101,6 +101,7 @@ export const DocumentDetailTemplate: React.FC<DocumentDetailTemplateProps> = ({
   const { isChatOpen, setIsChatOpen, toggleChat, sendMessage } = useRecordingChatStream({
     recordingId: documentId,
     recordingTitle: document?.title,
+    chatEndpoint: `/api/documents/${documentId}/chat`,
   });
 
   const addUserMessage = useChatStore((state) => state.addUserMessage);

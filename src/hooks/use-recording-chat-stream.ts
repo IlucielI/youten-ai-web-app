@@ -10,6 +10,7 @@ export interface UseRecordingChatStreamOptions {
   recordingTitle?: string;
   shareToken?: string;
   initialIsOpen?: boolean;
+  chatEndpoint?: string;
 }
 
 export function useRecordingChatStream({
@@ -17,6 +18,7 @@ export function useRecordingChatStream({
   recordingTitle = '',
   shareToken,
   initialIsOpen = false,
+  chatEndpoint,
 }: UseRecordingChatStreamOptions) {
   const [isChatOpen, setIsChatOpen] = useState<boolean>(initialIsOpen);
 
@@ -56,7 +58,8 @@ export function useRecordingChatStream({
           headers['x-share-token'] = shareToken;
         }
 
-        const res = await fetchWithAuth(`/api/recordings/${recordingId}/chat`, {
+        const endpoint = chatEndpoint || `/api/recordings/${recordingId}/chat`;
+        const res = await fetchWithAuth(endpoint, {
           method: 'POST',
           headers,
           body: JSON.stringify({
@@ -176,6 +179,7 @@ export function useRecordingChatStream({
       recordingId,
       recordingTitle,
       shareToken,
+      chatEndpoint,
       sessionId,
       startAssistantStream,
       appendStreamChunk,

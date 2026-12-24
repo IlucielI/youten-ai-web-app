@@ -4,10 +4,44 @@ import {
   RecordingAttachmentsResponse,
   RecordingAttachmentItem,
 } from '../dtos/document.dto';
-import { ApiResponse, BaseResponse } from '../dtos/response.dto';
+import {
+  RecordingDetailResponse,
+  RecordingFilterQuery,
+  RecordingListItem,
+  RetryRecordingResponse,
+  ShareToggleRequest,
+  ShareToggleResponse,
+} from '../dtos/recording.dto';
+import { RegenerateSummaryRequest, SummaryVersionResponse } from '../dtos/summary.dto';
+import { ApiResponse, BaseResponse, PaginatedResponse } from '../dtos/response.dto';
 
 export interface IDocumentRepository {
   uploadDocument(formData: FormData): Promise<ApiResponse<DocumentUploadResponse>>;
+  listDocuments(query?: RecordingFilterQuery): Promise<PaginatedResponse<RecordingListItem>>;
+  getDocumentDetail(
+    id: string,
+    ownershipToken?: string
+  ): Promise<ApiResponse<RecordingDetailResponse>>;
+  deleteDocument(id: string, ownershipToken?: string): Promise<BaseResponse>;
+  retryDocument(
+    id: string,
+    ownershipToken?: string
+  ): Promise<ApiResponse<RetryRecordingResponse>>;
+  moveDocumentFolder(
+    id: string,
+    folderId: string | null,
+    workspaceId?: string | null
+  ): Promise<BaseResponse>;
+  toggleShare(
+    id: string,
+    payload: ShareToggleRequest,
+    ownershipToken?: string
+  ): Promise<ApiResponse<ShareToggleResponse>>;
+  regenerateSummary(
+    id: string,
+    payload: RegenerateSummaryRequest,
+    ownershipToken?: string
+  ): Promise<ApiResponse<SummaryVersionResponse>>;
   getDownloadUrl(id: string, ownershipToken?: string): Promise<ApiResponse<DocumentDownloadResponse>>;
   listRecordingAttachments(
     recordingId: string,

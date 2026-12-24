@@ -60,7 +60,7 @@ export async function fetchWithAuth(
   // Automatically attach guest ownership token if available in localStorage for this recording
   if (typeof window !== 'undefined' && !headers['x-ownership-token']) {
     try {
-      const match = endpoint.match(/\/api\/recordings\/([a-zA-Z0-9_-]+)/);
+      const match = endpoint.match(/\/api\/(?:recordings|documents)\/([a-zA-Z0-9_-]+)/);
       if (match && match[1]) {
         const recId = match[1];
         const reserved = ['presign', 'upload', 'import-url', 'search', 'ask', 'claim', 'shared'];
