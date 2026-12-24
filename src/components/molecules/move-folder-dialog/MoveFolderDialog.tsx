@@ -21,12 +21,14 @@ import { useWorkspaceStore } from '@/stores/workspace.store';
 import { FolderDTO } from '@/server/dtos/workspace.dto';
 import { ApiResponse } from '@/server/dtos/response.dto';
 import { apiFetch } from '@/lib/api-client';
+import { moveDocumentFolder } from '@/lib/documents-api';
 import { Folder, Layers, Check, AlertTriangle, Building2, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
 export interface MoveFolderDialogProps {
   recordingId: string | null;
+  isDocument?: boolean;
   currentFolderId?: string | null;
   currentWorkspaceId?: string | null;
   open: boolean;
@@ -36,6 +38,7 @@ export interface MoveFolderDialogProps {
 
 export const MoveFolderDialog: React.FC<MoveFolderDialogProps> = ({
   recordingId,
+  isDocument = false,
   currentFolderId = null,
   currentWorkspaceId = null,
   open,
@@ -122,13 +125,21 @@ export const MoveFolderDialog: React.FC<MoveFolderDialogProps> = ({
     if (!recordingId) return;
     setIsSubmitting(true);
     try {
-      await apiFetch(`/api/recordings/${recordingId}/folder`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          folder_id: selectedFolderId,
-          workspace_id: selectedWorkspaceId || undefined,
-        }),
-      });
+      if (isDocument) {
+        await moveDocumentFolder(
+          recordingId,
+          selectedFolderId,
+          selectedWorkspaceId || undefined
+        );
+      } else {
+        await apiFetch(`/api/recordings/${recordingId}/folder`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            folder_id: selectedFolderId,
+            workspace_id: selectedWorkspaceId || undefined,
+          }),
+        });
+      }
 
       if (isCrossWorkspace) {
         const targetWs = workspaces.find((w) => w.id === selectedWorkspaceId);

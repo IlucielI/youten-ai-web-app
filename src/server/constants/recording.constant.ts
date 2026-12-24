@@ -233,3 +233,24 @@ export const DocumentLimits = {
   GUEST_MAX_ATTACHMENT_SIZE_MB: 5,
   GUEST_MAX_ATTACHMENTS: 1,
 } as const;
+
+export const DocumentInProgressStatuses = [
+  RecordingStatus.PENDING,
+  RecordingStatus.QUEUED,
+  RecordingStatus.VALIDATING,
+  RecordingStatus.EXTRACTING,
+  RecordingStatus.SUMMARIZING,
+  RecordingStatus.INDEXING,
+  'EMBEDDING',
+] as const;
+
+export function isDocumentInProgressStatus(status?: string | null): boolean {
+  if (!status) return false;
+  return (DocumentInProgressStatuses as readonly string[]).includes(status.toUpperCase());
+}
+
+export function getDocumentRoute(documentId: string, status?: string | null): string {
+  return isDocumentInProgressStatus(status)
+    ? `/documents/${documentId}/processing`
+    : `/documents/${documentId}`;
+}

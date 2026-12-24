@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { RecordingListItemDTO } from '@/server/dtos/recording.dto';
 import { FolderDTO } from '@/server/dtos/workspace.dto';
 import { useWorkspaceStore } from '@/stores/workspace.store';
-import { RecordingStatus, ItemType } from '@/server/constants/recording.constant';
+import { RecordingStatus, ItemType, getDocumentRoute } from '@/server/constants/recording.constant';
 import { formatTime } from '@/lib/time';
 import { Badge } from '@/components/atoms/badge';
 import { StatusPill } from '@/components/molecules/status-pill';
@@ -151,7 +151,7 @@ export const RecordingCard: React.FC<RecordingCardProps> = ({
 
   const isDocument = recording.item_type === ItemType.DOCUMENT;
   const detailHref = isDocument
-    ? `/documents/${recording.id}`
+    ? getDocumentRoute(recording.id, recording.status)
     : `/recordings/${recording.id}`;
 
   return (

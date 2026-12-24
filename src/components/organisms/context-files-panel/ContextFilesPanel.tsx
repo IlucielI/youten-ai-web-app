@@ -23,7 +23,11 @@ import {
   detachDocument,
   getDocumentDownloadUrl,
 } from '@/lib/documents-api';
-import { RecordingStatus } from '@/server/constants/recording.constant';
+import {
+  RecordingStatus,
+  getDocumentRoute,
+  isDocumentInProgressStatus,
+} from '@/server/constants/recording.constant';
 import { useWorkspaceStore } from '@/stores/workspace.store';
 import { useTranslation } from '@/locales';
 import { cn } from '@/lib/utils';
@@ -37,16 +41,6 @@ const GUEST_MAX_ATTACHMENTS = 1;
 const PROCESSING_POLL_INTERVAL_MS = 3000;
 const MAX_POLL_ATTEMPTS = 20;
 
-const PROCESSING_STATUSES = new Set<string>([
-  RecordingStatus.PENDING,
-  RecordingStatus.QUEUED,
-  RecordingStatus.VALIDATING,
-  RecordingStatus.EXTRACTING,
-  RecordingStatus.TRANSCRIBING,
-  RecordingStatus.SUMMARIZING,
-  RecordingStatus.INDEXING,
-]);
-
 function getAttachmentDocId(att: RecordingAttachmentItem): string {
   return att.document_id || att.id;
 }
@@ -57,8 +51,7 @@ function isAllowedDocumentFile(filename: string): boolean {
 }
 
 function isProcessingStatus(status?: string): boolean {
-  if (!status) return false;
-  return PROCESSING_STATUSES.has(status.toUpperCase());
+  return isDocumentInProgressStatus(status);
 }
 
 function getStatusBadgeClass(status?: string): string {
@@ -406,7 +399,7 @@ export const ContextFilesPanel: React.FC<ContextFilesPanelProps> = ({
                     <div className="flex flex-wrap items-center gap-2">
                       {!isGuest ? (
                         <Link
-                          href={`/documents/${docId}`}
+                          href={getDocumentRoute(docId, att.status)}
                           data-testid={`context-file-link-${docId}`}
                           className="text-sm font-semibold text-foreground hover:text-primary inline-flex items-center gap-1 truncate"
                         >

@@ -6,10 +6,11 @@ import * as exportLib from '@/lib/export-recording';
 import { RecordingStatus } from '@/server/constants';
 import type { VideoKeyframeDTO } from '@/server/dtos/recording.dto';
 
+const mockReplace = vi.fn();
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
     push: vi.fn(),
-    replace: vi.fn(),
+    replace: mockReplace,
   }),
 }));
 
@@ -95,5 +96,29 @@ describe('useRecordingDetail keyframes integration', () => {
 
     expect(result.current.keyframes).toEqual([]);
     expect(result.current.errorMessage).toBeNull();
+  });
+
+  it('redirects to /documents/[id] when loaded item has item_type DOCUMENT', async () => {
+    vi.spyOn(apiClient, 'apiFetch').mockImplementation(async (url: string) => {
+      if (url === '/api/recordings/doc-99') {
+        return {
+          status: 'success',
+          code: 'OK',
+          message: 'ok',
+          data: {
+            ...mockRecordingPayload,
+            id: 'doc-99',
+            item_type: 'DOCUMENT',
+          },
+        };
+      }
+      return { status: 'success', code: 'OK', message: 'ok', data: [] };
+    });
+
+    renderHook(() => useRecordingDetail('doc-99'));
+
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith('/documents/doc-99');
+    });
   });
 });

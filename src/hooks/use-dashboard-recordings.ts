@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { apiFetch, ApiClientError, uploadDocument, uploadToStorageWithProgress } from '@/lib';
+import { apiFetch, ApiClientError, uploadToStorageWithProgress } from '@/lib';
+import { deleteDocument, listDocuments, toggleDocumentShare } from '@/lib/documents-api';
 import { ApiResponse, BaseResponse } from '@/server/dtos/response.dto';
 import { UserProfileResponse } from '@/server/dtos/auth.dto';
 import { RecordingListItemDTO, ItemTypeFilter } from '@/server/dtos/recording.dto';
@@ -9,7 +10,7 @@ import {
   RecordingUploadResponseDto,
 } from '@/server/schemas/recording.schema';
 import { useAuthStore } from '@/stores/auth.store';
-import { RecordingStatus, LanguageOption } from '@/server/constants/recording.constant';
+import { RecordingStatus, LanguageOption, ItemType } from '@/server/constants/recording.constant';
 import { TemplateKey, DefaultTemplateKey } from '@/server/constants/template.constant';
 import { useWorkspaceStore } from '@/stores/workspace.store';
 import { useTemplates } from '@/hooks';
@@ -99,6 +100,7 @@ export function useDashboardRecordings() {
 
   // Modal States
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [isDocumentUploadModalOpen, setIsDocumentUploadModalOpen] = useState(false);
   const [recordingToDelete, setRecordingToDelete] = useState<RecordingListItemDTO | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -181,88 +183,127 @@ export function useDashboardRecordings() {
     setRefreshKey((k) => k + 1);
   }, []);
 
-  // Fetch recordings from BFF
+  // Fetch recordings or documents from BFF
   useEffect(() => {
     if (authLoading || !user) return;
     let isMounted = true;
 
-    const params = new URLSearchParams();
-    params.set('page', page.toString());
-    params.set('limit', pageSize.toString());
-    params.set('sort_by', 'created_at');
-    params.set('sort_order', 'desc');
-
-    if (debouncedSearch.trim()) {
-      params.set('search', debouncedSearch.trim());
-    }
-    if (selectedStatus) {
-      params.set('status', selectedStatus);
-    }
-    if (selectedTemplate) {
-      params.set('template', selectedTemplate);
-    }
-    if (itemTypeFilter !== 'ALL') {
-      params.set('item_type', itemTypeFilter);
-    }
-    if (activeWorkspace?.id) {
-      params.set('workspace_id', activeWorkspace.id);
-    }
-    if (activeFolderId) {
-      params.set('folder_id', activeFolderId);
-    }
-
-    apiFetch<RecordingsApiResponse>(`/api/recordings?${params.toString()}`)
-      .then((res) => {
-        if (!isMounted) return;
-        if (res && (res.status === 'success' || res.status === 'SUCCESS') && res.data) {
+    const fetchItems = async () => {
+      try {
+        if (itemTypeFilter === ItemType.DOCUMENT) {
+          const docRes = await listDocuments({
+            page,
+            limit: pageSize,
+            sort_by: 'created_at',
+            sort_order: 'desc',
+            search: debouncedSearch.trim() || undefined,
+            status: selectedStatus || undefined,
+            template: selectedTemplate || undefined,
+            workspace_id: activeWorkspace?.id || undefined,
+            folder_id: activeFolderId || undefined,
+          });
+          if (!isMounted) return;
+          const items = Array.isArray(docRes)
+            ? (docRes as RecordingListItemDTO[])
+            : Array.isArray(docRes?.items)
+              ? docRes.items
+              : [];
+          const pag = !Array.isArray(docRes)
+            ? (docRes?.pagination as
+                | {
+                    totalItems?: number;
+                    totalPages?: number;
+                    total_items?: number;
+                    total_pages?: number;
+                  }
+                | undefined)
+            : undefined;
           setDataError(null);
-          const rawItems: RecordingListItemDTO[] = Array.isArray(res.data)
-            ? res.data
-            : Array.isArray(res.data?.items)
-            ? (res.data.items as RecordingListItemDTO[])
-            : [];
-          setRecordings(rawItems);
-
-          const pag = !Array.isArray(res.data) ? res.data?.pagination : undefined;
-          const currentTotal = pag?.total_items ?? res.pagination?.totalItems ?? rawItems.length;
-
-          if (
-            !activeFolderId &&
-            !debouncedSearch.trim() &&
-            !selectedStatus &&
-            !selectedTemplate &&
-            itemTypeFilter === 'ALL'
-          ) {
-            setWorkspaceTotalRecordings(currentTotal);
-          }
-
-          if (pag) {
-            setTotalItems(pag.total_items ?? rawItems.length);
-            setTotalPages(pag.total_pages ?? 1);
-          } else if (res.pagination) {
-            setTotalItems(res.pagination.totalItems ?? rawItems.length);
-            setTotalPages(res.pagination.totalPages ?? 1);
-          } else {
-            setTotalItems(rawItems.length);
-            setTotalPages(1);
-          }
-        } else {
-          setDataError(tRef.current('dashboard.error.fetchFailed'));
+          setRecordings(items);
+          setTotalItems(pag?.total_items ?? pag?.totalItems ?? items.length);
+          setTotalPages(pag?.total_pages ?? pag?.totalPages ?? 1);
+          return;
         }
-      })
-      .catch((err) => {
+
+        const params = new URLSearchParams();
+        params.set('page', page.toString());
+        params.set('limit', pageSize.toString());
+        params.set('sort_by', 'created_at');
+        params.set('sort_order', 'desc');
+
+        if (debouncedSearch.trim()) {
+          params.set('search', debouncedSearch.trim());
+        }
+        if (selectedStatus) {
+          params.set('status', selectedStatus);
+        }
+        if (selectedTemplate) {
+          params.set('template', selectedTemplate);
+        }
+        if (itemTypeFilter !== 'ALL') {
+          params.set('item_type', itemTypeFilter);
+        }
+        if (activeWorkspace?.id) {
+          params.set('workspace_id', activeWorkspace.id);
+        }
+        if (activeFolderId) {
+          params.set('folder_id', activeFolderId);
+        }
+
+        const res = await apiFetch<RecordingsApiResponse>(`/api/recordings?${params.toString()}`);
+        if (!isMounted) return;
+
+        if (!res || (res.status !== 'success' && res.status !== 'SUCCESS') || !res.data) {
+          setDataError(tRef.current('dashboard.error.fetchFailed'));
+          return;
+        }
+
+        setDataError(null);
+        const rawItems: RecordingListItemDTO[] = Array.isArray(res.data)
+          ? res.data
+          : Array.isArray(res.data?.items)
+          ? (res.data.items as RecordingListItemDTO[])
+          : [];
+        setRecordings(rawItems);
+
+        const pag = !Array.isArray(res.data) ? res.data?.pagination : undefined;
+        const currentTotal = pag?.total_items ?? res.pagination?.totalItems ?? rawItems.length;
+
+        if (
+          !activeFolderId &&
+          !debouncedSearch.trim() &&
+          !selectedStatus &&
+          !selectedTemplate &&
+          itemTypeFilter === 'ALL'
+        ) {
+          setWorkspaceTotalRecordings(currentTotal);
+        }
+
+        if (pag) {
+          setTotalItems(pag.total_items ?? rawItems.length);
+          setTotalPages(pag.total_pages ?? 1);
+        } else if (res.pagination) {
+          setTotalItems(res.pagination.totalItems ?? rawItems.length);
+          setTotalPages(res.pagination.totalPages ?? 1);
+        } else {
+          setTotalItems(rawItems.length);
+          setTotalPages(1);
+        }
+      } catch (err) {
         if (!isMounted) return;
         if (err instanceof ApiClientError) {
           setDataError(err.message);
         } else {
           setDataError(tRef.current('dashboard.error.defaultMessage'));
         }
-      })
-      .finally(() => {
+      } finally {
         if (isMounted) {
           setDataLoading(false);
         }
-      });
+      }
+    };
+
+    void fetchItems();
 
     return () => {
       isMounted = false;
@@ -287,9 +328,13 @@ export function useDashboardRecordings() {
     setIsDeleting(true);
 
     try {
-      await apiFetch<BaseResponse>(`/api/recordings/${recordingToDelete.id}`, {
-        method: 'DELETE',
-      });
+      if (recordingToDelete.item_type === ItemType.DOCUMENT) {
+        await deleteDocument(recordingToDelete.id);
+      } else {
+        await apiFetch<BaseResponse>(`/api/recordings/${recordingToDelete.id}`, {
+          method: 'DELETE',
+        });
+      }
       toast.success(t('notifications.success.recordingDeleted', { title: recordingToDelete.title }));
       setRecordingToDelete(null);
       refreshRecordings();
@@ -322,6 +367,12 @@ export function useDashboardRecordings() {
     async (enable: boolean) => {
       if (!shareRecording) return;
       try {
+        if (shareRecording.item_type === ItemType.DOCUMENT) {
+          const data = await toggleDocumentShare(shareRecording.id, enable);
+          setShareToken(data?.share_token || null);
+          toast.success(enable ? t('notifications.success.shareEnabled') : t('notifications.success.shareDisabled'));
+          return;
+        }
         const res = await apiFetch<ApiResponse<{ is_share_enabled: boolean; share_token?: string }>>(
           `/api/recordings/${shareRecording.id}/share`,
           {
@@ -421,38 +472,12 @@ export function useDashboardRecordings() {
     [activeFolderId]
   );
 
-  const handleDashboardUploadDocument = useCallback(
-    async (
-      file: File,
-      options: {
-        title: string;
-        templateCategory: TemplateKey;
-        outputLanguage?: string;
-        onProgress?: (percent: number) => void;
-      }
-    ): Promise<{ id: string }> => {
-      options.onProgress?.(30);
-      const doc = await uploadDocument({
-        file,
-        folder_id: activeFolderId ?? undefined,
-        title: options.title || file.name.replace(/\.[^/.]+$/, ''),
-        selected_template: options.templateCategory || DefaultTemplateKey,
-        output_language: options.outputLanguage || LanguageOption.AUTO,
-      });
-      options.onProgress?.(100);
-      return { id: doc.id };
-    },
-    [activeFolderId]
-  );
-
   const handleDashboardUploadComplete = useCallback(
-    (_id: string, _ownershipToken?: string, isDocument?: boolean) => {
+    () => {
       setIsUploadModalOpen(false);
       refreshRecordings();
       toast.success(
-        isDocument
-          ? tRef.current('ingestion.upload.uploadingDocument')
-          : tRef.current('notifications.success.uploadComplete', { defaultValue: 'Upload complete' })
+        tRef.current('notifications.success.uploadComplete', { defaultValue: 'Upload complete' })
       );
     },
     [refreshRecordings]
@@ -493,9 +518,10 @@ export function useDashboardRecordings() {
     templateSelectOptions,
     isUploadModalOpen,
     setIsUploadModalOpen,
+    isDocumentUploadModalOpen,
+    setIsDocumentUploadModalOpen,
     maxUploadSizeMB,
     handleDashboardUploadMedia,
-    handleDashboardUploadDocument,
     handleDashboardUploadComplete,
     recordingToDelete,
     setRecordingToDelete,

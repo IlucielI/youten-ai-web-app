@@ -4,6 +4,7 @@ export * from './calendar';
 export * from './dashboard';
 export * from './dashboard-layout';
 export * from './document-detail';
+export * from './document-processing';
 export * from './invitation';
 export * from './landing';
 export * from './legal';
