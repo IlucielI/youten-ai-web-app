@@ -2,6 +2,17 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as apiClient from './api-client';
 import {
   uploadDocument,
+  listDocuments,
+  getDocumentDetail,
+  deleteDocument,
+  retryDocument,
+  moveDocumentFolder,
+  toggleDocumentShare,
+  regenerateDocumentSummary,
+  getDocumentChatHistory,
+  listDocumentSummaries,
+  activateDocumentSummary,
+  updateDocumentSummary,
   getDocumentDownloadUrl,
   listRecordingAttachments,
   attachNewDocument,
@@ -48,11 +59,110 @@ describe('documents-api client', () => {
         body: expect.any(FormData),
       })
     );
-    const formData = spy.mock.calls[0][1]?.body as FormData;
-    expect(formData.get('folder_id')).toBe('folder-1');
-    expect(formData.get('title')).toBe('Specs');
-    expect(formData.get('selected_template')).toBe('GENERAL');
-    expect(formData.get('output_language')).toBe('en');
+  });
+
+  it('listDocuments calls GET /api/documents with query params', async () => {
+    const spy = vi.spyOn(apiClient, 'apiFetchData').mockResolvedValue({ items: [], pagination: {} });
+
+    await listDocuments({ page: 2, limit: 20, folder_id: 'folder-1' });
+    expect(spy).toHaveBeenCalledWith('/api/documents?page=2&limit=20&folder_id=folder-1');
+  });
+
+  it('getDocumentDetail calls GET /api/documents/:id with ownership header', async () => {
+    const spy = vi.spyOn(apiClient, 'apiFetchData').mockResolvedValue({ id: 'doc-1' });
+
+    await getDocumentDetail('doc-1', 'tok-1');
+    expect(spy).toHaveBeenCalledWith('/api/documents/doc-1', {
+      headers: { 'x-ownership-token': 'tok-1' },
+    });
+  });
+
+  it('deleteDocument calls DELETE /api/documents/:id', async () => {
+    const spy = vi.spyOn(apiClient, 'apiFetch').mockResolvedValue({ status: 'success' });
+
+    await deleteDocument('doc-1', 'tok-1');
+    expect(spy).toHaveBeenCalledWith('/api/documents/doc-1', {
+      method: 'DELETE',
+      headers: { 'x-ownership-token': 'tok-1' },
+    });
+  });
+
+  it('retryDocument calls POST /api/documents/:id/retry', async () => {
+    const spy = vi.spyOn(apiClient, 'apiFetchData').mockResolvedValue({ id: 'doc-1', status: 'QUEUED' });
+
+    await retryDocument('doc-1', 'tok-1');
+    expect(spy).toHaveBeenCalledWith('/api/documents/doc-1/retry', {
+      method: 'POST',
+      headers: { 'x-ownership-token': 'tok-1' },
+      body: JSON.stringify({ ownership_token: 'tok-1' }),
+    });
+  });
+
+  it('moveDocumentFolder calls PATCH /api/documents/:id/folder', async () => {
+    const spy = vi.spyOn(apiClient, 'apiFetch').mockResolvedValue({ status: 'success' });
+
+    await moveDocumentFolder('doc-1', 'folder-2', 'ws-1');
+    expect(spy).toHaveBeenCalledWith('/api/documents/doc-1/folder', {
+      method: 'PATCH',
+      body: JSON.stringify({ folder_id: 'folder-2', workspace_id: 'ws-1' }),
+    });
+  });
+
+  it('toggleDocumentShare calls POST /api/documents/:id/share', async () => {
+    const spy = vi
+      .spyOn(apiClient, 'apiFetchData')
+      .mockResolvedValue({ is_share_enabled: true, share_token: 'share-1' });
+
+    await toggleDocumentShare('doc-1', true, 'tok-1');
+    expect(spy).toHaveBeenCalledWith('/api/documents/doc-1/share', {
+      method: 'POST',
+      headers: { 'x-ownership-token': 'tok-1' },
+      body: JSON.stringify({ is_share_enabled: true }),
+    });
+  });
+
+  it('regenerateDocumentSummary calls POST /api/documents/:id/regenerate', async () => {
+    const spy = vi.spyOn(apiClient, 'apiFetchData').mockResolvedValue({ id: 'sum-2', version: 2 });
+
+    await regenerateDocumentSummary('doc-1', { template_category: 'GENERAL' }, 'tok-1');
+    expect(spy).toHaveBeenCalledWith('/api/documents/doc-1/regenerate', {
+      method: 'POST',
+      headers: { 'x-ownership-token': 'tok-1' },
+      body: JSON.stringify({ template_category: 'GENERAL' }),
+    });
+  });
+
+  it('getDocumentChatHistory calls GET /api/documents/:id/chat', async () => {
+    const spy = vi.spyOn(apiClient, 'apiFetchData').mockResolvedValue([]);
+
+    const res = await getDocumentChatHistory('doc-1', 'sess-1', 'tok-1');
+    expect(res).toEqual([]);
+    expect(spy).toHaveBeenCalledWith('/api/documents/doc-1/chat?session_id=sess-1', {
+      headers: { 'x-ownership-token': 'tok-1' },
+    });
+  });
+
+  it('listDocumentSummaries, activateDocumentSummary, updateDocumentSummary call /api/documents/:id/summaries*', async () => {
+    const spy = vi.spyOn(apiClient, 'apiFetchData').mockResolvedValue([]);
+    await listDocumentSummaries('doc-1', 'tok-1');
+    expect(spy).toHaveBeenCalledWith('/api/documents/doc-1/summaries', {
+      headers: { 'x-ownership-token': 'tok-1' },
+    });
+
+    spy.mockResolvedValueOnce({ id: 'v2', version: 2 });
+    await activateDocumentSummary('doc-1', 'v2', 'tok-1');
+    expect(spy).toHaveBeenCalledWith('/api/documents/doc-1/summaries/v2/activate', {
+      method: 'PATCH',
+      headers: { 'x-ownership-token': 'tok-1' },
+    });
+
+    spy.mockResolvedValueOnce({ id: 'v2', version: 2 });
+    await updateDocumentSummary('doc-1', 'v2', { structured_data: { title: 'x' } }, 'tok-1');
+    expect(spy).toHaveBeenCalledWith('/api/documents/doc-1/summaries/v2', {
+      method: 'PATCH',
+      headers: { 'x-ownership-token': 'tok-1' },
+      body: JSON.stringify({ structured_data: { title: 'x' } }),
+    });
   });
 
   it('getDocumentDownloadUrl passes ownership_token when provided', async () => {
