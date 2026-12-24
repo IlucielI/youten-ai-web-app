@@ -19,14 +19,6 @@ export const idSpeakers = {
     sortRecent: 'Terakhir Aktif',
     sortName: 'Nama (A - Z)',
   },
-  card: {
-    lastActive: 'Terakhir aktif: {date}',
-    meetingsCount: '{count} Rapat',
-    talkTime: 'Waktu Bicara',
-    attendance: 'Kehadiran',
-    attendanceMeetings: '{count} Pertemuan',
-    searchQuotes: 'Cari Kutipan',
-  },
   empty: {
     title: 'Pembicara Tidak Ditemukan',
     descSearch: 'Tidak ada pembicara yang cocok dengan kata kunci "{query}". Silakan coba kata kunci lain.',

@@ -8,6 +8,7 @@ import { Label } from '@/components/atoms/label';
 import { SearchableSelect, SearchableSelectOption } from '@/components/molecules/searchable-select';
 import { useTemplates } from '@/hooks';
 import { TemplateKey, DefaultTemplateKey } from '@/server/constants/template.constant';
+import { RecorderState } from '@/server/constants/ui.constant';
 import {
   Mic,
   Square,
@@ -21,7 +22,7 @@ import {
 import { useTranslation } from '@/locales';
 import { cn } from '@/lib/utils';
 
-export type RecorderState = 'idle' | 'recording' | 'paused' | 'stopped';
+export { RecorderState };
 
 export interface RecordingProcessOptions {
   title?: string;
@@ -80,7 +81,7 @@ export function BrowserRecorder({
   className,
 }: BrowserRecorderProps) {
   const { t } = useTranslation();
-  const [recorderState, setRecorderState] = useState<RecorderState>('idle');
+  const [recorderState, setRecorderState] = useState<RecorderState>(RecorderState.IDLE);
   const [duration, setDuration] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
@@ -239,7 +240,7 @@ export function BrowserRecorder({
       };
 
       mediaRecorder.start(250); // Slice data every 250ms
-      setRecorderState('recording');
+      setRecorderState(RecorderState.RECORDING);
 
       timerIntervalRef.current = setInterval(() => {
         setDuration((prev) => prev + 1);
@@ -252,7 +253,7 @@ export function BrowserRecorder({
         t
       );
       setErrorMessage(msg);
-      setRecorderState('idle');
+      setRecorderState(RecorderState.IDLE);
     }
   };
 
@@ -260,16 +261,16 @@ export function BrowserRecorder({
     const recorder = mediaRecorderRef.current;
     if (!recorder) return;
 
-    if (recorderState === 'recording' && recorder.state === 'recording') {
+    if (recorderState === RecorderState.RECORDING && recorder.state === 'recording') {
       recorder.pause();
       clearTimer();
-      setRecorderState('paused');
-    } else if (recorderState === 'paused' && recorder.state === 'paused') {
+      setRecorderState(RecorderState.PAUSED);
+    } else if (recorderState === RecorderState.PAUSED && recorder.state === 'paused') {
       recorder.resume();
       timerIntervalRef.current = setInterval(() => {
         setDuration((prev) => prev + 1);
       }, 1000);
-      setRecorderState('recording');
+      setRecorderState(RecorderState.RECORDING);
     }
   };
 
@@ -280,7 +281,7 @@ export function BrowserRecorder({
     if (recorder.state !== 'inactive') {
       recorder.stop();
     }
-    setRecorderState('stopped');
+    setRecorderState(RecorderState.STOPPED);
   };
 
   const handleReset = () => {
@@ -291,7 +292,7 @@ export function BrowserRecorder({
       activeRecorder.stop();
     }
     cleanupStream();
-    setRecorderState('idle');
+    setRecorderState(RecorderState.IDLE);
     setDuration(0);
     setRecordedBlob(null);
     audioChunksRef.current = [];
@@ -337,7 +338,7 @@ export function BrowserRecorder({
       <div className="rounded-2xl border border-border/60 bg-secondary/30 p-8 flex flex-col items-center justify-center space-y-4">
         {/* Animated Waveform Indicator */}
         <div className="flex items-center justify-center gap-1.5 h-12" data-testid="waveform-visualizer">
-          {recorderState === 'recording' ? (
+          {recorderState === RecorderState.RECORDING ? (
             Array.from({ length: 9 }).map((_, i) => (
               <span
                 key={i}
@@ -352,7 +353,7 @@ export function BrowserRecorder({
             <div className="flex items-center gap-2 text-muted-foreground/60 text-xs">
               <Mic className="h-6 w-6" />
               <span>
-                {recorderState === 'stopped'
+                {recorderState === RecorderState.STOPPED
                   ? t('ingestion.recorder.recordingFinished')
                   : t('ingestion.recorder.readyToRecord')}
               </span>
@@ -370,18 +371,18 @@ export function BrowserRecorder({
 
         {/* State Badge */}
         <div className="text-xs">
-          {recorderState === 'recording' && (
+          {recorderState === RecorderState.RECORDING && (
             <span className="inline-flex items-center gap-1.5 font-semibold text-rose-400">
               <span className="h-2 w-2 rounded-full bg-rose-500 animate-ping" />
               {t('ingestion.recorder.recordingAudio')}
             </span>
           )}
-          {recorderState === 'paused' && (
+          {recorderState === RecorderState.PAUSED && (
             <span className="font-semibold text-amber-400">
               {t('ingestion.recorder.recordingPaused')}
             </span>
           )}
-          {recorderState === 'stopped' && (
+          {recorderState === RecorderState.STOPPED && (
             <span className="font-semibold text-emerald-400">
               {t('ingestion.recorder.recordingSaved', { time: formatTime(duration) })}
             </span>
@@ -390,7 +391,7 @@ export function BrowserRecorder({
       </div>
 
       {/* Configuration & Audio Preview when stopped */}
-      {recorderState === 'stopped' && (
+      {recorderState === RecorderState.STOPPED && (
         <div className="rounded-2xl border border-border/80 bg-card/60 p-4 sm:p-5 backdrop-blur-md shadow-sm space-y-4 text-left">
           {audioPreviewUrl && (
             <div className="space-y-1.5">
@@ -443,7 +444,7 @@ export function BrowserRecorder({
 
       {/* Control Buttons */}
       <div className="flex flex-wrap items-center justify-center gap-3">
-        {recorderState === 'idle' && (
+        {recorderState === RecorderState.IDLE && (
           <Button
             type="button"
             variant="destructive"
@@ -457,7 +458,7 @@ export function BrowserRecorder({
           </Button>
         )}
 
-        {(recorderState === 'recording' || recorderState === 'paused') && (
+        {(recorderState === RecorderState.RECORDING || recorderState === RecorderState.PAUSED) && (
           <>
             <Button
               type="button"
@@ -467,7 +468,7 @@ export function BrowserRecorder({
               className="rounded-full"
               data-testid="pause-record-btn"
             >
-              {recorderState === 'paused' ? (
+              {recorderState === RecorderState.PAUSED ? (
                 <>
                   <Play className="h-3.5 w-3.5" />
                   <span>{t('ingestion.recorder.resume')}</span>
@@ -494,7 +495,7 @@ export function BrowserRecorder({
           </>
         )}
 
-        {recorderState === 'stopped' && (
+        {recorderState === RecorderState.STOPPED && (
           <>
             <Button
               type="button"
@@ -556,7 +557,7 @@ export function BrowserRecorder({
             >
               {t('ingestion.recorder.reload')}
             </Button>
-            {recorderState === 'idle' && (
+            {recorderState === RecorderState.IDLE && (
               <Button
                 type="button"
                 size="xs"

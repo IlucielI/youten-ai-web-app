@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import { RecordingStatus } from '../server/constants';
+import { RecordingStatus, PipelineStageStatus } from '../server/constants';
 
 export interface PipelineProgressPayload {
   status?: RecordingStatus;
@@ -36,7 +36,7 @@ export type PipelineStore = PipelineState & PipelineActions;
 const initialPipelineState: PipelineState = {
   recordingId: null,
   status: RecordingStatus.PENDING,
-  stage: 'pending',
+  stage: PipelineStageStatus.PENDING,
   progress: 0,
   message: 'Initializing recording pipeline...',
   errorCode: null,
@@ -98,7 +98,7 @@ export const usePipelineStore = create<PipelineStore>()(
         set(
           {
             status: RecordingStatus.FAILED,
-            stage: 'failed',
+            stage: PipelineStageStatus.FAILED,
             errorCode: error.code ?? 'ERR_PIPELINE_FAILED',
             errorMessage: error.message,
             message: error.message,
@@ -116,7 +116,7 @@ export const usePipelineStore = create<PipelineStore>()(
         set(
           {
             status: RecordingStatus.COMPLETED,
-            stage: 'completed',
+            stage: PipelineStageStatus.COMPLETED,
             progress: 100,
             message,
             isProcessing: false,

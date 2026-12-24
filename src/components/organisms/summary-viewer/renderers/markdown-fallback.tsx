@@ -15,6 +15,22 @@ export interface MarkdownFallbackProps {
   className?: string;
 }
 
+function formatCoreThemeMarkdown(theme: unknown): string[] {
+  if (typeof theme !== 'object' || theme === null) return [];
+  const t = theme as { theme?: string; summary_points?: unknown[] };
+  const lines: string[] = [];
+  if (t.theme) lines.push(`### ${t.theme}`);
+  if (Array.isArray(t.summary_points)) {
+    for (const sp of t.summary_points) {
+      if (typeof sp === 'string' && sp.trim()) {
+        lines.push(`- ${sp.trim()}`);
+      }
+    }
+  }
+  lines.push('');
+  return lines;
+}
+
 /**
  * Formats a raw JSON object into clean, readable Markdown sections
  * so that raw JSON never leaks to the end user.
@@ -62,18 +78,7 @@ export function formatJSONAsMarkdown(data: Record<string, unknown>): string {
   if (Array.isArray(data.core_themes) && data.core_themes.length > 0) {
     parts.push(`## Pembahasan Utama\n`);
     for (const theme of data.core_themes) {
-      if (typeof theme === 'object' && theme !== null) {
-        const t = theme as { theme?: string; summary_points?: unknown[] };
-        if (t.theme) parts.push(`### ${t.theme}`);
-        if (Array.isArray(t.summary_points)) {
-          for (const sp of t.summary_points) {
-            if (typeof sp === 'string' && sp.trim()) {
-              parts.push(`- ${sp.trim()}`);
-            }
-          }
-        }
-        parts.push('');
-      }
+      parts.push(...formatCoreThemeMarkdown(theme));
     }
   }
 

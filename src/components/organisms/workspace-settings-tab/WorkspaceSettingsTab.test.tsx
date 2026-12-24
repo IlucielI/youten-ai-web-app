@@ -247,7 +247,7 @@ describe('WorkspaceSettingsTab', () => {
           role: 'member',
         }),
       });
-      expect(toast.success).toHaveBeenCalledWith('Invitation sent to colleague@example.com');
+      expect(toast.success).toHaveBeenCalledWith('Undangan dikirim ke colleague@example.com');
     });
   });
 
@@ -295,7 +295,7 @@ describe('WorkspaceSettingsTab', () => {
 
     await waitFor(() => {
       expect(createWsSpy).toHaveBeenCalledWith('Product Design', undefined);
-      expect(toast.success).toHaveBeenCalledWith('Workspace "Product Design" created!');
+      expect(toast.success).toHaveBeenCalledWith('Workspace "Product Design" berhasil dibuat!');
     });
   });
 });

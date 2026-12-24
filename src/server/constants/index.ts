@@ -4,3 +4,4 @@ export * from './recording.constant';
 export * from './template.constant';
 export * from './error.constant';
 export * from './auth.constant';
+export * from './ui.constant';

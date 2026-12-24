@@ -39,6 +39,34 @@ export interface ApiFetchOptions extends RequestInit {
   _retry?: boolean;
 }
 
+const RESERVED_RECORDING_SEGMENTS = new Set([
+  'presign',
+  'upload',
+  'import-url',
+  'search',
+  'ask',
+  'claim',
+  'shared',
+]);
+
+function resolveGuestOwnershipToken(endpoint: string): string | null {
+  if (typeof window === 'undefined') return null;
+  const match = endpoint.match(/\/api\/(?:recordings|documents)\/([a-zA-Z0-9_-]+)/);
+  const recId = match?.[1];
+  if (!recId || RESERVED_RECORDING_SEGMENTS.has(recId)) return null;
+
+  try {
+    const raw = localStorage.getItem('youten_guest_tokens');
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    const tokens = parsed?.state?.guestTokens || [];
+    const item = tokens.find((t: { id: string }) => t.id === recId);
+    return item?.ownership_token ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Shared authenticated fetch wrapper for browser/client components.
  * Automatically injects guest ownership headers and performs transparent single-flight
@@ -58,26 +86,10 @@ export async function fetchWithAuth(
   }
 
   // Automatically attach guest ownership token if available in localStorage for this recording
-  if (typeof window !== 'undefined' && !headers['x-ownership-token']) {
-    try {
-      const match = endpoint.match(/\/api\/(?:recordings|documents)\/([a-zA-Z0-9_-]+)/);
-      if (match && match[1]) {
-        const recId = match[1];
-        const reserved = ['presign', 'upload', 'import-url', 'search', 'ask', 'claim', 'shared'];
-        if (!reserved.includes(recId)) {
-          const raw = localStorage.getItem('youten_guest_tokens');
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            const tokens = parsed?.state?.guestTokens || [];
-            const item = tokens.find((t: { id: string }) => t.id === recId);
-            if (item?.ownership_token) {
-              headers['x-ownership-token'] = item.ownership_token;
-            }
-          }
-        }
-      }
-    } catch {
-      // Ignore storage access errors
+  if (!headers['x-ownership-token']) {
+    const ownershipToken = resolveGuestOwnershipToken(endpoint);
+    if (ownershipToken) {
+      headers['x-ownership-token'] = ownershipToken;
     }
   }
 

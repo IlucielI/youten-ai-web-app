@@ -21,14 +21,6 @@ export const enSpeakers: typeof idSpeakers = {
     sortRecent: 'Recently Active',
     sortName: 'Name (A - Z)',
   },
-  card: {
-    lastActive: 'Last active: {date}',
-    meetingsCount: '{count} Meetings',
-    talkTime: 'Talk Time',
-    attendance: 'Attendance',
-    attendanceMeetings: '{count} Sessions',
-    searchQuotes: 'Search Quotes',
-  },
   empty: {
     title: 'No Speakers Found',
     descSearch: 'No speakers match the keyword "{query}". Try another search term.',

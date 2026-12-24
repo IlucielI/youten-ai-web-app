@@ -723,7 +723,6 @@ export const DashboardTemplate: React.FC = () => {
             <DialogDescription>{t('ingestion.upload.uploadModalSubtitle')}</DialogDescription>
           </DialogHeader>
           <UploadDropzone
-            acceptDocuments={false}
             maxSizeMB={maxUploadSizeMB}
             onUploadFile={handleDashboardUploadMedia}
             onUploadComplete={handleDashboardUploadComplete}
