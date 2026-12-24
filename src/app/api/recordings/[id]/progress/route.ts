@@ -1,5 +1,5 @@
 import { recordingService } from '@/server/services/recording.service';
-import { RecordingStatus } from '@/server/constants';
+import { RecordingStatus, PipelineStageStatus } from '@/server/constants';
 import { handleProgressSseGet } from '@/server/utils/bff-stream-proxy';
 
 export async function GET(
@@ -35,7 +35,7 @@ export async function GET(
       },
       {
         status: RecordingStatus.COMPLETED,
-        stage: 'completed',
+        stage: PipelineStageStatus.COMPLETED,
         progress: 100,
         message: 'All processing stages completed. Redirecting to review screen...',
       },

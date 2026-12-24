@@ -17,6 +17,15 @@ export const RecordingStatus = {
 
 export type RecordingStatus = (typeof RecordingStatus)[keyof typeof RecordingStatus];
 
+export const PipelineStageStatus = {
+  PENDING: 'pending',
+  COMPLETED: 'completed',
+  FAILED: 'failed',
+} as const;
+
+export type PipelineStageStatus =
+  (typeof PipelineStageStatus)[keyof typeof PipelineStageStatus];
+
 export const PipelineErrorCode = {
   ERR_AUDIO_CORRUPT: 'ERR_AUDIO_CORRUPT',
   ERR_EXTRACTION_FAILED: 'ERR_EXTRACTION_FAILED',

@@ -72,10 +72,13 @@ import {
   WorkspaceInvitationDTO,
 } from '@/server/dtos/workspace.dto';
 import { apiFetch } from '@/lib/api-client';
+import { useTranslation } from '@/locales';
+import { WorkspaceRole, type InviteableWorkspaceRole } from '@/server/constants/ui.constant';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
 export const WorkspaceSettingsTab: React.FC = () => {
+  const { t } = useTranslation();
   const {
     workspaces,
     activeWorkspace,
@@ -133,7 +136,7 @@ export const WorkspaceSettingsTab: React.FC = () => {
   // Invite modal
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
-  const [inviteRole, setInviteRole] = useState<'admin' | 'member' | 'viewer'>('member');
+  const [inviteRole, setInviteRole] = useState<InviteableWorkspaceRole>(WorkspaceRole.MEMBER);
   const [isInviting, setIsInviting] = useState(false);
 
   // Remove member modal
@@ -158,11 +161,11 @@ export const WorkspaceSettingsTab: React.FC = () => {
       setMembers(membersRes.data || []);
       setInvitations(invitesRes.data || []);
     } catch {
-      toast.error('Failed to load workspace members and invitations');
+      toast.error(t('settings.workspaceToasts.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [currentWorkspace]);
+  }, [currentWorkspace, t]);
 
   useEffect(() => {
     let isMounted = true;
@@ -179,30 +182,30 @@ export const WorkspaceSettingsTab: React.FC = () => {
 
   // Determine effective caller role and permissions in currentWorkspace
   const callerMember = members.find((m) => m.user_id === currentUser?.id);
-  const effectiveRole = (currentWorkspace?.role || callerMember?.role || 'member').toLowerCase();
-  const canManageMembers = effectiveRole === 'owner' || effectiveRole === 'admin';
+  const effectiveRole = (currentWorkspace?.role || callerMember?.role || WorkspaceRole.MEMBER).toLowerCase();
+  const canManageMembers = effectiveRole === WorkspaceRole.OWNER || effectiveRole === WorkspaceRole.ADMIN;
   const isActiveInDashboard = activeWorkspace?.id === currentWorkspace?.id;
 
   const handleCreateWorkspace = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newWsName.trim()) {
-      toast.error('Workspace name cannot be empty');
+      toast.error(t('settings.workspaceToasts.nameEmpty'));
       return;
     }
     setIsCreating(true);
     try {
       const created = await createWorkspace(newWsName.trim(), newWsDesc.trim() || undefined);
       if (created) {
-        toast.success(`Workspace "${created.name}" created!`);
+        toast.success(t('settings.workspaceToasts.created', { name: created.name }));
         setSelectedWorkspace(created);
         setNewWsName('');
         setNewWsDesc('');
         setCreateOpen(false);
       } else {
-        toast.error('Failed to create workspace');
+        toast.error(t('settings.workspaceToasts.createFailed'));
       }
     } catch {
-      toast.error('An error occurred while creating workspace');
+      toast.error(t('settings.workspaceToasts.createError'));
     } finally {
       setIsCreating(false);
     }
@@ -212,7 +215,7 @@ export const WorkspaceSettingsTab: React.FC = () => {
     e.preventDefault();
     if (!currentWorkspace || !inviteEmail.trim()) return;
     if (!canManageMembers) {
-      toast.error('Only workspace owners and admins can invite members');
+      toast.error(t('settings.workspaceToasts.inviteUnauthorized'));
       return;
     }
     setIsInviting(true);
@@ -224,28 +227,28 @@ export const WorkspaceSettingsTab: React.FC = () => {
           role: inviteRole,
         }),
       });
-      toast.success(`Invitation sent to ${inviteEmail.trim()}`);
+      toast.success(t('settings.workspaceToasts.inviteSent', { email: inviteEmail.trim() }));
       setInviteEmail('');
       setInviteOpen(false);
       await loadData();
     } catch {
-      toast.error('Failed to send invitation');
+      toast.error(t('settings.workspaceToasts.inviteFailed'));
     } finally {
       setIsInviting(false);
     }
   };
 
-  const handleUpdateRole = async (userId: string, newRole: 'owner' | 'admin' | 'member' | 'viewer') => {
+  const handleUpdateRole = async (userId: string, newRole: WorkspaceRole) => {
     if (!currentWorkspace || !canManageMembers) return;
     try {
       await apiFetch(`/api/workspaces/${currentWorkspace.id}/members/${userId}`, {
         method: 'PUT',
         body: JSON.stringify({ role: newRole }),
       });
-      toast.success('Member role updated');
+      toast.success(t('settings.workspaceToasts.roleUpdated'));
       await loadData();
     } catch {
-      toast.error('Failed to update member role');
+      toast.error(t('settings.workspaceToasts.roleUpdateFailed'));
     }
   };
 
@@ -256,11 +259,15 @@ export const WorkspaceSettingsTab: React.FC = () => {
       await apiFetch(`/api/workspaces/${currentWorkspace.id}/members/${memberToRemove.user_id}`, {
         method: 'DELETE',
       });
-      toast.success(`Removed ${memberToRemove.full_name || memberToRemove.email} from workspace`);
+      toast.success(
+        t('settings.workspaceToasts.memberRemoved', {
+          name: memberToRemove.full_name || memberToRemove.email || '',
+        })
+      );
       setMemberToRemove(null);
       await loadData();
     } catch {
-      toast.error('Failed to remove member');
+      toast.error(t('settings.workspaceToasts.memberRemoveFailed'));
     } finally {
       setIsRemoving(false);
     }
@@ -273,11 +280,11 @@ export const WorkspaceSettingsTab: React.FC = () => {
       await apiFetch(`/api/workspaces/${currentWorkspace.id}/invites/${inviteToRevoke.id}`, {
         method: 'DELETE',
       });
-      toast.success(`Invitation for ${inviteToRevoke.email} revoked`);
+      toast.success(t('settings.workspaceToasts.inviteRevoked', { email: inviteToRevoke.email }));
       setInviteToRevoke(null);
       await loadData();
     } catch {
-      toast.error('Failed to revoke invitation');
+      toast.error(t('settings.workspaceToasts.inviteRevokeFailed'));
     } finally {
       setIsRevoking(false);
     }
@@ -288,7 +295,7 @@ export const WorkspaceSettingsTab: React.FC = () => {
     const link = `${origin}/invitations/${token}`;
     void navigator.clipboard.writeText(link);
     setCopiedToken(token);
-    toast.success('Invitation link copied to clipboard!');
+    toast.success(t('settings.workspaceToasts.inviteLinkCopied'));
     setTimeout(() => setCopiedToken(null), 2500);
   };
 
@@ -365,7 +372,7 @@ export const WorkspaceSettingsTab: React.FC = () => {
                   {(Array.isArray(workspaces) ? workspaces : []).map((ws) => {
                     const isSelected = currentWorkspace.id === ws.id;
                     const isWsActive = activeWorkspace?.id === ws.id;
-                    const wsRole = (ws.role || 'member').toLowerCase();
+                    const wsRole = (ws.role || WorkspaceRole.MEMBER).toLowerCase();
                     return (
                       <DropdownMenuItem
                         key={ws.id}
@@ -512,22 +519,22 @@ export const WorkspaceSettingsTab: React.FC = () => {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
-                        {canManageMembers && member.role !== 'owner' ? (
+                        {canManageMembers && member.role !== WorkspaceRole.OWNER ? (
                           <div className="flex items-center justify-end gap-2">
                             <select
                               value={member.role}
                               onChange={(e) =>
                                 void handleUpdateRole(
                                   member.user_id,
-                                  e.target.value as 'admin' | 'member' | 'viewer'
+                                  e.target.value as InviteableWorkspaceRole
                                 )
                               }
                               className="text-xs bg-background border border-border rounded px-2 py-1 text-foreground focus:outline-hidden"
                               aria-label={`Update role for ${member.full_name || member.email}`}
                             >
-                              <option value="admin">Admin</option>
-                              <option value="member">Member</option>
-                              <option value="viewer">Viewer</option>
+                              <option value={WorkspaceRole.ADMIN}>Admin</option>
+                              <option value={WorkspaceRole.MEMBER}>Member</option>
+                              <option value={WorkspaceRole.VIEWER}>Viewer</option>
                             </select>
                             <Button
                               variant="ghost"
@@ -681,12 +688,12 @@ export const WorkspaceSettingsTab: React.FC = () => {
               <select
                 id="invite-role"
                 value={inviteRole}
-                onChange={(e) => setInviteRole(e.target.value as 'admin' | 'member' | 'viewer')}
+                onChange={(e) => setInviteRole(e.target.value as InviteableWorkspaceRole)}
                 className="w-full text-sm bg-background border border-border rounded-lg px-3 py-2 text-foreground focus:outline-hidden"
               >
-                <option value="member">Member — Can upload, organize folders, and comment</option>
-                <option value="admin">Admin — Can manage members and invitations</option>
-                <option value="viewer">Viewer — Read-only access to recordings and transcripts</option>
+                <option value={WorkspaceRole.MEMBER}>Member — Can upload, organize folders, and comment</option>
+                <option value={WorkspaceRole.ADMIN}>Admin — Can manage members and invitations</option>
+                <option value={WorkspaceRole.VIEWER}>Viewer — Read-only access to recordings and transcripts</option>
               </select>
             </div>
 

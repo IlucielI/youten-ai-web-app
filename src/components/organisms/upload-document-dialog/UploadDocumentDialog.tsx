@@ -23,7 +23,6 @@ import {
 import { SearchableSelect, SearchableSelectOption } from '@/components/molecules/searchable-select';
 import {
   formatFileSize,
-  isSupportedDocumentExtension,
 } from '@/components/organisms/upload-dropzone';
 import { uploadDocument } from '@/lib/documents-api';
 import {
@@ -53,6 +52,11 @@ export interface UploadDocumentDialogProps {
   onOpenChange: (open: boolean) => void;
   activeFolder?: { id: string; name: string } | null;
   onUploadSuccess?: (doc: DocumentUploadResponse) => void;
+}
+
+function isSupportedDocumentExtension(fileName: string): boolean {
+  const ext = `.${fileName.split('.').pop()?.toLowerCase()}`;
+  return (SupportedDocumentExtensions as readonly string[]).includes(ext);
 }
 
 function validateDocumentFile(

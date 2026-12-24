@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { RecordingStatus, ItemType, getDocumentRoute } from '@/server/constants/recording.constant';
+import { RecordingStatus, PipelineStageStatus, ItemType, getDocumentRoute } from '@/server/constants/recording.constant';
 import { usePipelineStore, PipelineProgressPayload } from '@/stores/pipeline.store';
 import { useTokenStore } from '@/stores/token.store';
 import { apiFetch } from '@/lib/api-client';
@@ -123,7 +123,7 @@ export function useRecordingProcessing({ recordingId }: UseRecordingProcessingOp
         case RecordingStatus.COMPLETED:
           return {
             progress: 100,
-            stage: 'completed',
+            stage: PipelineStageStatus.COMPLETED,
             message: isEn
               ? 'Recording processing completed and ready for review!'
               : 'Pemrosesan rekaman berhasil selesai!',
@@ -131,7 +131,7 @@ export function useRecordingProcessing({ recordingId }: UseRecordingProcessingOp
         case RecordingStatus.FAILED:
           return {
             progress: 100,
-            stage: 'failed',
+            stage: PipelineStageStatus.FAILED,
             message: isEn
               ? 'Recording processing halted.'
               : 'Pemrosesan rekaman terhenti.',

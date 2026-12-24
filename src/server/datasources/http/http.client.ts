@@ -90,6 +90,52 @@ export class HttpClient implements IHttpClient {
     return this.request<T>('DELETE', path, undefined, options);
   }
 
+  private async resolveSessionHeaders(
+    headers: Record<string, string>,
+    options?: HttpRequestOptions<unknown>
+  ): Promise<void> {
+    if (options?.token) {
+      headers['Authorization'] = `Bearer ${options.token}`;
+      return;
+    }
+    if (!this.autoForwardSession || headers['Authorization'] || headers['authorization']) {
+      return;
+    }
+
+    let cookieStore: Awaited<ReturnType<typeof getNextCookies>>;
+    try {
+      cookieStore = await getNextCookies();
+    } catch {
+      // Outside Next.js request context (tests, background jobs)
+      return;
+    }
+
+    const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+      return;
+    }
+
+    const refreshToken = cookieStore.get(REFRESH_COOKIE_NAME)?.value;
+    if (refreshToken && !options?.allowAnonFallback) {
+      // User session exists via refresh token, but access token expired -> fail closed with 401
+      // instead of silently downgrading to guest or anonymous gateway session.
+      throw new UnauthorizedError('Session access token expired', undefined, 'UNAUTHORIZED');
+    }
+    if (refreshToken) {
+      return;
+    }
+
+    const guestToken = cookieStore.get(GUEST_COOKIE_NAME)?.value;
+    if (!guestToken) {
+      return;
+    }
+    headers['Authorization'] = `Bearer ${guestToken}`;
+    if (!headers[ANON_TOKEN_HEADER]) {
+      headers[ANON_TOKEN_HEADER] = guestToken;
+    }
+  }
+
   private async request<T>(
     method: string,
     path: string,
@@ -108,39 +154,7 @@ export class HttpClient implements IHttpClient {
     };
 
     // 1. Session token resolution:
-    let sessionAuthExpired = false;
-    if (options?.token) {
-      headers['Authorization'] = `Bearer ${options.token}`;
-    } else if (this.autoForwardSession && !headers['Authorization'] && !headers['authorization']) {
-      try {
-        const cookieStore = await getNextCookies();
-        const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
-        const refreshToken = cookieStore.get(REFRESH_COOKIE_NAME)?.value;
-
-        if (token) {
-          headers['Authorization'] = `Bearer ${token}`;
-        } else if (refreshToken && !options?.allowAnonFallback) {
-          // User session exists via refresh token, but access token expired -> fail closed with 401
-          // instead of silently downgrading to guest or anonymous gateway session.
-          sessionAuthExpired = true;
-        } else if (!refreshToken) {
-          // If no user auth session, check for guest session token
-          const guestToken = cookieStore.get(GUEST_COOKIE_NAME)?.value;
-          if (guestToken) {
-            headers['Authorization'] = `Bearer ${guestToken}`;
-            if (!headers[ANON_TOKEN_HEADER]) {
-              headers[ANON_TOKEN_HEADER] = guestToken;
-            }
-          }
-        }
-      } catch {
-        // Outside Next.js request context (tests, background jobs)
-      }
-    }
-
-    if (sessionAuthExpired) {
-      throw new UnauthorizedError('Session access token expired', undefined, 'UNAUTHORIZED');
-    }
+    await this.resolveSessionHeaders(headers, options);
 
     // 1b. Fallback to authHeaderResolver if no session or guest token found:
     if (!headers['Authorization'] && !headers['authorization'] && this.authHeaderResolver) {
