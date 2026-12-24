@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { UserStatus } from '@/server/constants/recording.constant';
 import { useLocaleStore } from '@/stores/locale.store';
+import { useAuthStore } from '@/stores/auth.store';
 
 vi.mock('next/navigation', () => ({
   useRouter: vi.fn(),
@@ -36,6 +37,7 @@ describe('SettingsPage', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    useAuthStore.getState().reset();
     useLocaleStore.setState({ locale: 'id' });
     (useRouter as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
       push: mockPush,

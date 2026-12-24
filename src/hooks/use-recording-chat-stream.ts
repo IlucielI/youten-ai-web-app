@@ -87,6 +87,44 @@ export function useRecordingChatStream({
         const getSessionStorageKey = () =>
           shareToken ? `youten_share_chat_session_${shareToken}` : `youten_chat_session_${recordingId}`;
 
+        const persistSessionId = (nextSessionId?: string) => {
+          if (!nextSessionId) return;
+          setSessionId(nextSessionId);
+          if (typeof window !== 'undefined') {
+            localStorage.setItem(getSessionStorageKey(), nextSessionId);
+          }
+        };
+
+        const handleSseEvent = (eventType: string, data: Record<string, unknown>) => {
+          if (eventType === 'session') {
+            persistSessionId(typeof data.session_id === 'string' ? data.session_id : undefined);
+            return;
+          }
+          if (eventType === 'token') {
+            if (typeof data.token !== 'string' || !data.token) return;
+            fullContent += data.token;
+            appendStreamChunk(data.token);
+            return;
+          }
+          if (eventType === 'done') {
+            persistSessionId(typeof data.session_id === 'string' ? data.session_id : undefined);
+            if (typeof data.content === 'string' && data.content && !fullContent) {
+              fullContent = data.content;
+            }
+            if (Array.isArray(data.citations)) {
+              rawCitations = data.citations as string[];
+            }
+            return;
+          }
+          if (eventType === 'error') {
+            const errMsg =
+              typeof data.error === 'string' && data.error
+                ? data.error
+                : 'Terjadi kesalahan pada respon AI';
+            throw new Error(errMsg);
+          }
+        };
+
         const processLine = (line: string) => {
           const trimmed = line.trim();
           if (!trimmed) {
@@ -97,40 +135,19 @@ export function useRecordingChatStream({
             currentEventType = trimmed.slice(6).trim();
             return;
           }
-          if (trimmed.startsWith('data:')) {
-            const rawData = trimmed.slice(5).trim();
-            if (!rawData) return;
+          if (!trimmed.startsWith('data:')) return;
 
-            try {
-              const data = JSON.parse(rawData);
-              if (currentEventType === 'session' && data.session_id) {
-                setSessionId(data.session_id);
-                if (typeof window !== 'undefined') {
-                  localStorage.setItem(getSessionStorageKey(), data.session_id);
-                }
-              } else if (currentEventType === 'token' && data.token) {
-                fullContent += data.token;
-                appendStreamChunk(data.token);
-              } else if (currentEventType === 'done') {
-                if (data.session_id) {
-                  setSessionId(data.session_id);
-                  if (typeof window !== 'undefined') {
-                    localStorage.setItem(getSessionStorageKey(), data.session_id);
-                  }
-                }
-                if (data.content && !fullContent) {
-                  fullContent = data.content;
-                }
-                if (Array.isArray(data.citations)) {
-                  rawCitations = data.citations;
-                }
-              } else if (currentEventType === 'error') {
-                throw new Error(data.error || 'Terjadi kesalahan pada respon AI');
-              }
-            } catch (parseErr) {
-              if (currentEventType === 'error') throw parseErr;
-            }
+          const rawData = trimmed.slice(5).trim();
+          if (!rawData) return;
+
+          let parsed: Record<string, unknown>;
+          try {
+            parsed = JSON.parse(rawData) as Record<string, unknown>;
+          } catch {
+            return;
           }
+
+          handleSseEvent(currentEventType, parsed);
         };
 
         while (true) {

@@ -16,20 +16,14 @@ import {
   toggleDocumentShare,
   updateDocumentSummary,
 } from '@/lib/documents-api';
-import { claimSingleRecording } from '@/lib/claim';
-import { exportRecordingFile, getStoredGuestToken } from '@/lib/export-recording';
+import { getStoredGuestToken } from '@/lib/export-recording';
 import { useTranslation } from '@/locales';
-import { useChatStore } from '@/stores/chat.store';
 import { useTokenStore } from '@/stores/token.store';
-import { usePermissions } from '@/hooks/use-permissions';
-import { RecordingStatus, ChatRole } from '@/server/constants';
-import { TemplateKey } from '@/server/constants/template.constant';
-import { ExportFormat, ItemType } from '@/server/constants/recording.constant';
+import { useItemDetailShared } from '@/hooks/use-item-detail-shared';
+import { RecordingStatus } from '@/server/constants';
+import { ItemType } from '@/server/constants/recording.constant';
 import type { ApiResponse } from '@/server/dtos/response.dto';
 import type { RecordingDetailDto } from '@/server/schemas/recording.schema';
-import type { SummaryData } from '@/components/organisms/summary-viewer';
-import type { SummaryVersionItem } from '@/components/molecules/summary-version-tabs';
-import type { UserProfileResponse } from '@/server/dtos/auth.dto';
 
 export type DocumentDetailTabKey = 'summary' | 'extracted_text';
 
@@ -70,128 +64,64 @@ export function useDocumentDetail(documentId: string) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<DocumentDetailTabKey>('summary');
 
-  const [allSummaries, setAllSummaries] = useState<SummaryData[]>([]);
-  const [summaryVersions, setSummaryVersions] = useState<SummaryVersionItem[]>([]);
-  const [selectedVersionId, setSelectedVersionId] = useState<string>('');
-  const [isActivatingVersion, setIsActivatingVersion] = useState<boolean>(false);
-  const [isRegenerateOpen, setIsRegenerateOpen] = useState<boolean>(false);
-  const [isRegenerating, setIsRegenerating] = useState<boolean>(false);
-  const [isUpdatingSummary, setIsUpdatingSummary] = useState<boolean>(false);
-  const [activeSummaryData, setActiveSummaryData] = useState<SummaryData | null>(null);
-
-  const [isShareOpen, setIsShareOpen] = useState<boolean>(false);
-  const [isShared, setIsShared] = useState<boolean>(false);
-  const [shareToken, setShareToken] = useState<string | null>(null);
-
-  const [isExportOpen, setIsExportOpen] = useState<boolean>(false);
-
   const [isDownloading, setIsDownloading] = useState<boolean>(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState<boolean>(false);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
   const [isRetrying, setIsRetrying] = useState<boolean>(false);
   const [pollTrigger, setPollTrigger] = useState<number>(0);
 
-  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
-  const [isClaiming, setIsClaiming] = useState<boolean>(false);
-  const [currentUser, setCurrentUser] = useState<UserProfileResponse | null>(null);
+  const shared = useItemDetailShared({
+    itemId: documentId,
+    item: document,
+    setItem: setDocument,
+    locale,
+    t,
+    adapter: {
+      fetchChatHistory: (sessionId) =>
+        getDocumentChatHistory(documentId, sessionId, resolveOwnershipToken(documentId)),
+      listSummaries: () =>
+        listDocumentSummaries(documentId, resolveOwnershipToken(documentId)),
+      activateSummary: (versionId) =>
+        activateDocumentSummary(documentId, versionId, resolveOwnershipToken(documentId)),
+      updateSummary: (versionId, payload) => {
+        const ownershipToken = resolveOwnershipToken(documentId);
+        return updateDocumentSummary(
+          documentId,
+          versionId,
+          {
+            structured_data: payload.structured_data,
+            ...(payload.markdown_content !== undefined
+              ? { markdown_content: payload.markdown_content }
+              : {}),
+            ...(ownershipToken ? { ownership_token: ownershipToken } : {}),
+          },
+          ownershipToken
+        );
+      },
+      regenerateSummary: (payload) => {
+        const ownershipToken = resolveOwnershipToken(documentId);
+        return regenerateDocumentSummary(
+          documentId,
+          {
+            ...payload,
+            ...(ownershipToken ? { ownership_token: ownershipToken } : {}),
+          },
+          ownershipToken
+        );
+      },
+      toggleShare: (enable) =>
+        toggleDocumentShare(documentId, enable, resolveOwnershipToken(documentId)),
+    },
+  });
 
-  const { canExportPdf } = usePermissions(currentUser);
-
-  const setRecordingIdChat = useChatStore((state) => state.setRecordingId);
-  const setSessionId = useChatStore((state) => state.setSessionId);
-  const setMessages = useChatStore((state) => state.setMessages);
+  const { hydrateChatSession, hydrateSummaryVersions, resetSharedState, isLoggedIn } = shared;
 
   const hydrateCompletedDocument = useCallback(
     (data: RecordingDetailDto, isMountedRef: { current: boolean }) => {
-      const ownershipToken = resolveOwnershipToken(documentId);
-
-      setRecordingIdChat(documentId);
-      const savedSessionId =
-        typeof window !== 'undefined'
-          ? localStorage.getItem(`youten_chat_session_${documentId}`)
-          : null;
-
-      if (savedSessionId) {
-        setSessionId(savedSessionId);
-        getDocumentChatHistory(documentId, savedSessionId, ownershipToken)
-          .then((messages) => {
-            if (!isMountedRef.current || messages.length === 0) return;
-            setMessages(
-              messages.map((m) => ({
-                id: m.id,
-                role: m.role as ChatRole,
-                content: m.content,
-                timestamp: m.created_at,
-              }))
-            );
-          })
-          .catch(() => {
-            // Ignore failure restoring chat history
-          });
-      }
-
-      if (data.active_summary) {
-        const initialVerId = data.active_summary.id || 'ver-1';
-        setSelectedVersionId(initialVerId);
-        const initialSummary: SummaryData = {
-          id: initialVerId,
-          version: data.active_summary.version || 1,
-          template_category: data.active_summary.template_category || data.selected_template,
-          custom_angle: data.active_summary.custom_angle,
-          structured_data: data.active_summary.structured_data || null,
-          markdown_content: data.active_summary.markdown_content,
-          is_active: true,
-          created_at: data.active_summary.created_at || data.created_at,
-        };
-        setActiveSummaryData(initialSummary);
-        setAllSummaries([initialSummary]);
-        setSummaryVersions([
-          {
-            id: initialVerId,
-            version: data.active_summary.version || 1,
-            template_category: data.active_summary.template_category || data.selected_template,
-            is_active: true,
-            created_at: data.active_summary.created_at || data.created_at,
-          },
-        ]);
-      }
-
-      listDocumentSummaries(documentId, ownershipToken)
-        .then((versions) => {
-          if (!isMountedRef.current || versions.length === 0) return;
-
-          const fullSummaries: SummaryData[] = versions.map((item) => ({
-            id: item.id,
-            version: item.version,
-            template_category: item.template_category,
-            custom_angle: item.custom_angle,
-            structured_data: item.structured_data,
-            markdown_content: item.markdown_content,
-            is_active: item.is_active,
-            created_at: item.created_at,
-          }));
-          setAllSummaries(fullSummaries);
-          setSummaryVersions(
-            fullSummaries.map((s) => ({
-              id: s.id || '',
-              version: s.version || 1,
-              template_category: s.template_category,
-              is_active: !!s.is_active,
-              created_at: s.created_at,
-            }))
-          );
-
-          const activeVer = fullSummaries.find((s) => s.is_active) || fullSummaries[0];
-          if (activeVer) {
-            setSelectedVersionId(activeVer.id || '');
-            setActiveSummaryData(activeVer);
-          }
-        })
-        .catch(() => {
-          // Keep initial active summary
-        });
+      hydrateChatSession(isMountedRef);
+      hydrateSummaryVersions(data, isMountedRef);
     },
-    [documentId, setRecordingIdChat, setSessionId, setMessages]
+    [hydrateChatSession, hydrateSummaryVersions]
   );
 
   // Fetch document & subscribe to SSE progress (with polling fallback) until COMPLETED or FAILED
@@ -201,12 +131,7 @@ export function useDocumentDetail(documentId: string) {
     setDocument(null);
     setErrorMessage(null);
     setIsLoading(true);
-    setAllSummaries([]);
-    setSummaryVersions([]);
-    setSelectedVersionId('');
-    setActiveSummaryData(null);
-    setIsShared(false);
-    setShareToken(null);
+    resetSharedState();
 
     const isMountedRef = { current: true };
     let pollTimer: ReturnType<typeof setTimeout> | null = null;
@@ -367,43 +292,7 @@ export function useDocumentDetail(documentId: string) {
       closeEventSource();
       if (pollTimer) clearTimeout(pollTimer);
     };
-  }, [documentId, hydrateCompletedDocument, pollTrigger]);
-
-  // Fetch auth profile once document is loaded
-  const loadedDocId = document?.id;
-  useEffect(() => {
-    if (!loadedDocId) return;
-    let mounted = true;
-    apiFetch<ApiResponse<UserProfileResponse>>('/api/auth/me')
-      .then((res) => {
-        if (!mounted) return;
-        if (res && (res.status === 'success' || (res.status as string) === 'SUCCESS') && res.data) {
-          setIsLoggedIn(true);
-          setCurrentUser(res.data);
-        }
-      })
-      .catch(() => {
-        if (!mounted) return;
-        setIsLoggedIn(false);
-        setCurrentUser(null);
-      });
-    return () => {
-      mounted = false;
-    };
-  }, [loadedDocId]);
-
-  const handleManualClaim = useCallback(async () => {
-    if (!document) return;
-    setIsClaiming(true);
-    try {
-      const success = await claimSingleRecording(document.id);
-      if (success) {
-        setDocument((prev) => (prev ? { ...prev, is_guest: false } : prev));
-      }
-    } finally {
-      setIsClaiming(false);
-    }
-  }, [document]);
+  }, [documentId, hydrateCompletedDocument, resetSharedState, pollTrigger]);
 
   const handleDownload = useCallback(async () => {
     if (!documentId) return;
@@ -458,274 +347,33 @@ export function useDocumentDetail(documentId: string) {
     }
   }, [documentId, t]);
 
-  const handleSelectVersion = useCallback(
-    (versionId: string) => {
-      setSelectedVersionId(versionId);
-      const targetSummary = allSummaries.find((s) => s.id === versionId);
-      if (targetSummary) {
-        setActiveSummaryData(targetSummary);
-      }
-    },
-    [allSummaries]
-  );
-
-  const handleActivateVersion = useCallback(
-    async (versionId: string) => {
-      if (!documentId) return;
-      try {
-        setIsActivatingVersion(true);
-        const ownershipToken = resolveOwnershipToken(documentId);
-        const activated = await activateDocumentSummary(documentId, versionId, ownershipToken);
-
-        if (activated) {
-          setAllSummaries((prev) => prev.map((s) => ({ ...s, is_active: s.id === versionId })));
-          setSummaryVersions((prev) => prev.map((v) => ({ ...v, is_active: v.id === versionId })));
-          setActiveSummaryData((prev) =>
-            prev ? { ...prev, is_active: prev.id === versionId } : prev
-          );
-          toast.success(
-            localeRef.current === 'en'
-              ? `Version ${activated.version} set as active!`
-              : `Versi ${activated.version} berhasil dijadikan versi aktif!`
-          );
-        }
-      } catch (err: unknown) {
-        const msg =
-          err instanceof Error
-            ? err.message
-            : localeRef.current === 'en'
-              ? 'Failed to activate summary version.'
-              : 'Gagal mengaktifkan versi ringkasan.';
-        toast.error(msg);
-      } finally {
-        setIsActivatingVersion(false);
-      }
-    },
-    [documentId]
-  );
-
-  const updateSummaryVersion = useCallback(
-    async (
-      versionId: string,
-      payload: { structured_data: Record<string, unknown>; markdown_content?: string }
-    ) => {
-      if (!documentId || !versionId) return null;
-
-      try {
-        setIsUpdatingSummary(true);
-        const ownershipToken = resolveOwnershipToken(documentId);
-        const updated = await updateDocumentSummary(
-          documentId,
-          versionId,
-          {
-            structured_data: payload.structured_data,
-            ...(payload.markdown_content !== undefined
-              ? { markdown_content: payload.markdown_content }
-              : {}),
-            ...(ownershipToken ? { ownership_token: ownershipToken } : {}),
-          },
-          ownershipToken
-        );
-
-        if (!updated) return null;
-
-        setAllSummaries((prev) =>
-          prev.map((s) =>
-            s.id === versionId
-              ? { ...s, structured_data: updated.structured_data, markdown_content: updated.markdown_content }
-              : s
-          )
-        );
-        setActiveSummaryData((prev) =>
-          prev && prev.id === versionId
-            ? { ...prev, structured_data: updated.structured_data, markdown_content: updated.markdown_content }
-            : prev
-        );
-        setDocument((prev) => {
-          if (!prev || prev.active_summary?.id !== versionId) return prev;
-          return {
-            ...prev,
-            active_summary: {
-              ...prev.active_summary,
-              structured_data: updated.structured_data,
-              markdown_content: updated.markdown_content,
-            },
-          };
-        });
-        toast.success(
-          localeRef.current === 'en'
-            ? 'Summary updated successfully'
-            : 'Ringkasan berhasil diperbarui'
-        );
-        return updated;
-      } catch (err: unknown) {
-        const msg =
-          err instanceof Error
-            ? err.message
-            : localeRef.current === 'en'
-              ? 'Failed to update summary'
-              : 'Gagal memperbarui ringkasan';
-        toast.error(msg);
-        throw err;
-      } finally {
-        setIsUpdatingSummary(false);
-      }
-    },
-    [documentId]
-  );
-
-  const handleRegenerate = useCallback(
-    async (payload: {
-      templateCategory: TemplateKey;
-      customAngle?: string;
-      outputLanguage?: string;
-      targetAudience?: string;
-    }) => {
-      if (!documentId) return;
-
-      try {
-        setIsRegenerating(true);
-        const ownershipToken = resolveOwnershipToken(documentId);
-        const regenerated = await regenerateDocumentSummary(
-          documentId,
-          {
-            template_category: payload.templateCategory,
-            custom_angle: payload.customAngle,
-            ...(payload.outputLanguage ? { output_language: payload.outputLanguage } : {}),
-            ...(payload.targetAudience ? { target_audience: payload.targetAudience } : {}),
-            ...(ownershipToken ? { ownership_token: ownershipToken } : {}),
-          },
-          ownershipToken
-        );
-
-        if (regenerated) {
-          const newSummary: SummaryData = {
-            id: regenerated.id,
-            version: regenerated.version,
-            template_category: regenerated.template_category as TemplateKey,
-            custom_angle: regenerated.custom_angle,
-            structured_data: regenerated.structured_data,
-            markdown_content: regenerated.markdown_content,
-            is_active: true,
-            created_at: regenerated.created_at,
-          };
-          const newVersionItem: SummaryVersionItem = {
-            id: regenerated.id,
-            version: regenerated.version,
-            template_category: regenerated.template_category as TemplateKey,
-            is_active: true,
-            created_at: regenerated.created_at,
-          };
-
-          setAllSummaries((prev) => [...prev.map((s) => ({ ...s, is_active: false })), newSummary]);
-          setSummaryVersions((prev) => [
-            ...prev.map((v) => ({ ...v, is_active: false })),
-            newVersionItem,
-          ]);
-          setSelectedVersionId(regenerated.id);
-          setActiveSummaryData(newSummary);
-          toast.success(
-            localeRef.current === 'en'
-              ? `New summary version (${regenerated.version}) generated!`
-              : `Versi ringkasan baru (${regenerated.version}) berhasil dibuat!`
-          );
-        }
-
-        setIsRegenerateOpen(false);
-      } catch (err: unknown) {
-        const msg =
-          err instanceof Error
-            ? err.message
-            : localeRef.current === 'en'
-              ? 'Failed to regenerate summary'
-              : 'Gagal membuat versi ringkasan baru';
-        toast.error(msg);
-      } finally {
-        setIsRegenerating(false);
-      }
-    },
-    [documentId]
-  );
-
-  const handleToggleShare = useCallback(
-    async (enable: boolean) => {
-      if (!documentId) return;
-
-      try {
-        const ownershipToken = resolveOwnershipToken(documentId);
-        const data = await toggleDocumentShare(documentId, enable, ownershipToken);
-
-        if (data) {
-          setIsShared(data.is_share_enabled);
-          setShareToken(data.share_token || null);
-          toast.success(
-            enable
-              ? localeRef.current === 'en'
-                ? 'Public link enabled'
-                : 'Tautan publik diaktifkan'
-              : localeRef.current === 'en'
-                ? 'Public link disabled'
-                : 'Tautan publik dinonaktifkan'
-          );
-        }
-      } catch (err) {
-        toast.error(
-          localeRef.current === 'en'
-            ? 'Failed to update public link settings'
-            : 'Gagal memperbarui pengaturan tautan publik'
-        );
-        throw err;
-      }
-    },
-    [documentId]
-  );
-
-  const handleExport = useCallback(
-    async (format: ExportFormat) => {
-      if (!document) return;
-      await exportRecordingFile({
-        recordingId: documentId,
-        format,
-        recording: document,
-        activeSummaryData,
-        speakerLabels: {},
-        onSuccess: (fmt) => {
-          if (fmt === ExportFormat.DOCX) {
-            toast.success(t('recording.exportMenu.docxSuccessToast'));
-          }
-        },
-      });
-    },
-    [document, documentId, activeSummaryData, t]
-  );
-
   return {
     document,
     isLoading,
     errorMessage,
     activeTab,
     setActiveTab,
-    allSummaries,
-    summaryVersions,
-    selectedVersionId,
-    activeSummaryData,
-    isActivatingVersion,
-    isRegenerateOpen,
-    setIsRegenerateOpen,
-    isRegenerating,
-    isUpdatingSummary,
-    handleSelectVersion,
-    handleActivateVersion,
-    handleRegenerate,
-    updateSummaryVersion,
-    isShareOpen,
-    setIsShareOpen,
-    isShared,
-    shareToken,
-    handleToggleShare,
-    isExportOpen,
-    setIsExportOpen,
-    handleExport,
+    allSummaries: shared.allSummaries,
+    summaryVersions: shared.summaryVersions,
+    selectedVersionId: shared.selectedVersionId,
+    activeSummaryData: shared.activeSummaryData,
+    isActivatingVersion: shared.isActivatingVersion,
+    isRegenerateOpen: shared.isRegenerateOpen,
+    setIsRegenerateOpen: shared.setIsRegenerateOpen,
+    isRegenerating: shared.isRegenerating,
+    isUpdatingSummary: shared.isUpdatingSummary,
+    handleSelectVersion: shared.handleSelectVersion,
+    handleActivateVersion: shared.handleActivateVersion,
+    handleRegenerate: shared.handleRegenerate,
+    updateSummaryVersion: shared.updateSummaryVersion,
+    isShareOpen: shared.isShareOpen,
+    setIsShareOpen: shared.setIsShareOpen,
+    isShared: shared.isShared,
+    shareToken: shared.shareToken,
+    handleToggleShare: shared.handleToggleShare,
+    isExportOpen: shared.isExportOpen,
+    setIsExportOpen: shared.setIsExportOpen,
+    handleExport: shared.handleExport,
     isDownloading,
     handleDownload,
     isDeleteOpen,
@@ -734,9 +382,9 @@ export function useDocumentDetail(documentId: string) {
     handleDelete,
     isRetrying,
     handleRetry,
-    isLoggedIn,
-    isClaiming,
-    handleManualClaim,
-    canExportPdf,
+    isLoggedIn: shared.isLoggedIn,
+    isClaiming: shared.isClaiming,
+    handleManualClaim: shared.handleManualClaim,
+    canExportPdf: shared.canExportPdf,
   };
 }

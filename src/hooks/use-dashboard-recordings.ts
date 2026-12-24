@@ -152,21 +152,13 @@ export function useDashboardRecordings() {
     let mounted = true;
 
     async function checkAuth() {
-      try {
-        const res = await apiFetch<ApiResponse<UserProfileResponse>>('/api/auth/me');
-        if (mounted && res && res.status === 'success' && res.data) {
-          setUser(res.data);
-          useAuthStore.getState().setUser(res.data);
-          setAuthLoading(false);
-        } else if (mounted) {
-          useAuthStore.getState().setUser(null);
-          router.push('/login?redirect=/dashboard');
-        }
-      } catch {
-        if (mounted) {
-          useAuthStore.getState().setUser(null);
-          router.push('/login?redirect=/dashboard');
-        }
+      const authUser = await useAuthStore.getState().ensureAuthUser();
+      if (!mounted) return;
+      if (authUser) {
+        setUser(authUser);
+        setAuthLoading(false);
+      } else {
+        router.push('/login?redirect=/dashboard');
       }
     }
 
