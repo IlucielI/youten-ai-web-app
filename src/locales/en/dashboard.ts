@@ -11,6 +11,7 @@ export const enDashboard: typeof idDashboard = {
     quotaRemainingSuffix: 'of {total} recordings remaining',
     calendarLink: 'Calendar',
     aiUsage: 'AI Usage',
+    newDocument: 'New Document',
     newRecording: 'New Recording',
     uploadFile: 'Upload File',
   },

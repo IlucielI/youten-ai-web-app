@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { RecordingStatus } from '@/server/constants';
+import { RecordingStatus, ItemType, getDocumentRoute } from '@/server/constants/recording.constant';
 import { usePipelineStore, PipelineProgressPayload } from '@/stores/pipeline.store';
 import { useTokenStore } from '@/stores/token.store';
 import { apiFetch } from '@/lib/api-client';
@@ -263,6 +263,10 @@ export function useRecordingProcessing({ recordingId }: UseRecordingProcessingOp
       })
         .then((res) => {
           if (!isMounted) return;
+          if (res.data?.item_type === ItemType.DOCUMENT) {
+            routerRef.current.replace(getDocumentRoute(recordingId, res.data.status));
+            return;
+          }
           if (res.data?.title) {
             setRecordingTitle(res.data.title);
           }

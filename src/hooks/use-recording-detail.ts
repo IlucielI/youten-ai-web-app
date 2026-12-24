@@ -12,7 +12,7 @@ import { useWorkspaceStore } from '@/stores/workspace.store';
 import { usePermissions } from '@/hooks/use-permissions';
 import { RecordingStatus, ChatRole } from '@/server/constants';
 import { TemplateKey } from '@/server/constants/template.constant';
-import { ExportFormat } from '@/server/constants/recording.constant';
+import { ExportFormat, ItemType, getDocumentRoute } from '@/server/constants/recording.constant';
 import type { ApiResponse } from '@/server/dtos/response.dto';
 import type { RecordingDetailDto } from '@/server/schemas/recording.schema';
 import type { SummaryData } from '@/components/organisms/summary-viewer';
@@ -166,6 +166,11 @@ export function useRecordingDetail(recordingId: string) {
         }
 
         const data = res.data;
+
+        if (data.item_type === ItemType.DOCUMENT) {
+          routerRef.current.replace(getDocumentRoute(recordingId, data.status));
+          return;
+        }
 
         // If recording is still in pipeline progress, redirect to processing screen
         if (data.status !== RecordingStatus.COMPLETED && data.status !== RecordingStatus.FAILED) {

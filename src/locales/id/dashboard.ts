@@ -9,6 +9,7 @@ export const idDashboard = {
     quotaRemainingSuffix: 'dari {total} rekaman tersisa',
     calendarLink: 'Kalender',
     aiUsage: 'Penggunaan AI',
+    newDocument: 'Dokumen Baru',
     newRecording: 'Rekaman Baru',
     uploadFile: 'Unggah File',
   },

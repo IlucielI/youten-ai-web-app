@@ -305,6 +305,10 @@ describe('ContextFilesPanel', () => {
       await Promise.resolve();
     });
     expect(screen.getByTestId('context-file-status-doc-1')).toHaveTextContent('EXTRACTING');
+    expect(screen.getByTestId('context-file-link-doc-1')).toHaveAttribute(
+      'href',
+      '/documents/doc-1/processing'
+    );
 
     await act(async () => {
       vi.advanceTimersByTime(3000);
@@ -313,5 +317,9 @@ describe('ContextFilesPanel', () => {
 
     expect(documentsApi.listRecordingAttachments).toHaveBeenCalledTimes(2);
     expect(screen.getByTestId('context-file-status-doc-1')).toHaveTextContent('COMPLETED');
+    expect(screen.getByTestId('context-file-link-doc-1')).toHaveAttribute(
+      'href',
+      '/documents/doc-1'
+    );
   });
 });

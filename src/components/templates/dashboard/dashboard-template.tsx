@@ -17,8 +17,6 @@ import {
   AlertTriangle,
   FolderOpen,
   Folder,
-  BarChart3,
-  Calendar,
   FileText,
 } from 'lucide-react';
 import { SearchableSelect } from '@/components/molecules/searchable-select';
@@ -51,7 +49,8 @@ import {
   DialogDescription,
 } from '@/components/atoms/dialog';
 import { UploadDropzone } from '@/components/organisms/upload-dropzone';
-import { ItemType } from '@/server/constants/recording.constant';
+import { UploadDocumentDialog } from '@/components/organisms/upload-document-dialog';
+import { ItemType, getDocumentRoute } from '@/server/constants/recording.constant';
 import type { ItemTypeFilter } from '@/server/dtos/recording.dto';
 import {
   RecordingCard,
@@ -100,9 +99,10 @@ export const DashboardTemplate: React.FC = () => {
     templateSelectOptions,
     isUploadModalOpen,
     setIsUploadModalOpen,
+    isDocumentUploadModalOpen,
+    setIsDocumentUploadModalOpen,
     maxUploadSizeMB,
     handleDashboardUploadMedia,
-    handleDashboardUploadDocument,
     handleDashboardUploadComplete,
     recordingToDelete,
     setRecordingToDelete,
@@ -178,29 +178,7 @@ export const DashboardTemplate: React.FC = () => {
               </div>
             </div>
 
-            {/* Calendar, AI Usage, Ask AI & New Recording Primary CTAs */}
-            <Button
-              asChild
-              variant="outline"
-              size="lg"
-              className="rounded-xl font-bold gap-2 border-border hover:bg-muted shadow-xs"
-            >
-              <Link href="/dashboard/calendar" data-testid="dashboard-calendar-link">
-                <Calendar className="w-4 h-4 text-primary" />
-                <span>{t('dashboard.welcome.calendarLink')}</span>
-              </Link>
-            </Button>
-            <Button
-              asChild
-              variant="outline"
-              size="lg"
-              className="rounded-xl font-bold gap-2 border-border hover:bg-muted shadow-xs"
-            >
-              <Link href="/dashboard/usage" data-testid="dashboard-usage-link">
-                <BarChart3 className="w-4 h-4 text-primary" />
-                <span>{t('dashboard.welcome.aiUsage')}</span>
-              </Link>
-            </Button>
+            {/* Ask AI, New Document & New Recording Primary CTAs */}
             <Button
               type="button"
               variant="outline"
@@ -213,6 +191,17 @@ export const DashboardTemplate: React.FC = () => {
             >
               <Sparkles className="w-4 h-4 text-primary" />
               <span>Ask AI</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              data-testid="dashboard-upload-document-btn"
+              onClick={() => setIsDocumentUploadModalOpen(true)}
+              className="rounded-xl font-bold gap-2 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 shadow-xs cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{t('dashboard.welcome.newDocument')}</span>
             </Button>
             <Button
               type="button"
@@ -526,7 +515,7 @@ export const DashboardTemplate: React.FC = () => {
 
                       const isDocument = recording.item_type === ItemType.DOCUMENT;
                       const detailHref = isDocument
-                        ? `/documents/${recording.id}`
+                        ? getDocumentRoute(recording.id, recording.status)
                         : `/recordings/${recording.id}`;
 
                       return (
@@ -679,6 +668,7 @@ export const DashboardTemplate: React.FC = () => {
       {/* Move Folder Dialog */}
       <MoveFolderDialog
         recordingId={recordingToMove?.id ?? null}
+        isDocument={recordingToMove?.item_type === ItemType.DOCUMENT}
         currentFolderId={recordingToMove?.folder_id}
         currentWorkspaceId={recordingToMove?.workspace_id ?? activeWorkspace?.id ?? null}
         open={Boolean(recordingToMove)}
@@ -725,7 +715,7 @@ export const DashboardTemplate: React.FC = () => {
         onToggleShare={handleToggleShare}
       />
 
-      {/* Dashboard Unified Upload Modal */}
+      {/* Dashboard Media Recording Upload Modal */}
       <Dialog open={isUploadModalOpen} onOpenChange={setIsUploadModalOpen}>
         <DialogContent className="sm:max-w-2xl" data-testid="dashboard-upload-dialog">
           <DialogHeader>
@@ -733,14 +723,20 @@ export const DashboardTemplate: React.FC = () => {
             <DialogDescription>{t('ingestion.upload.uploadModalSubtitle')}</DialogDescription>
           </DialogHeader>
           <UploadDropzone
-            acceptDocuments={true}
+            acceptDocuments={false}
             maxSizeMB={maxUploadSizeMB}
             onUploadFile={handleDashboardUploadMedia}
-            onUploadDocument={handleDashboardUploadDocument}
             onUploadComplete={handleDashboardUploadComplete}
           />
         </DialogContent>
       </Dialog>
+
+      {/* Dedicated Document Upload Modal */}
+      <UploadDocumentDialog
+        open={isDocumentUploadModalOpen}
+        onOpenChange={setIsDocumentUploadModalOpen}
+        activeFolder={activeFolder}
+      />
 
       {/* Multi-Meeting Ask AI Drawer */}
       <WorkspaceChatDrawer />

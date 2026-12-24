@@ -22,3 +22,4 @@ export * from './transcript-canvas';
 export * from './visual-keyframes-gallery';
 export * from './usage-dashboard';
 export * from './context-files-panel';
+export * from './upload-document-dialog';

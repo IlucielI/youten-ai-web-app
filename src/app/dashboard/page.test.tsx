@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import DashboardPage from './page';
 import * as apiClient from '@/lib/api-client';
+import * as documentsApi from '@/lib/documents-api';
 import { ApiResponse, PaginatedResponse } from '@/server/dtos/response.dto';
 import { UserProfileResponse } from '@/server/dtos/auth.dto';
 import { RecordingListItemDTO } from '@/server/dtos/recording.dto';
@@ -525,7 +526,7 @@ describe('DashboardPage', () => {
     expect(useWorkspaceStore.getState().activeFolderId).toBeNull();
   });
 
-  it('renders Calendar quick-link button pointing to /dashboard/calendar', async () => {
+  it('does not render Calendar or AI Usage buttons in dashboard banner and opens UploadDocumentDialog on New Document click', async () => {
     vi.spyOn(apiClient, 'apiFetch').mockImplementation(async (url: string) => {
       if (url === '/api/auth/me') {
         const res: ApiResponse<UserProfileResponse> = {
@@ -557,11 +558,42 @@ describe('DashboardPage', () => {
 
     render(<DashboardPage />);
 
-    const calendarLink = await screen.findByTestId('dashboard-calendar-link');
-    expect(calendarLink).toHaveAttribute('href', '/dashboard/calendar');
+    expect(await screen.findByTestId('dashboard-upload-document-btn')).toBeInTheDocument();
+    expect(screen.queryByTestId('dashboard-calendar-link')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('dashboard-usage-link')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('dashboard-upload-document-btn'));
+    expect(await screen.findByTestId('upload-document-dialog')).toBeInTheDocument();
   });
 
-  it('filters by item_type pills (All / Recordings / Documents) and renders Document badge', async () => {
+  it('filters by item_type pills (All / Recordings / Documents), fetches /api/documents for Documents pill, and routes in-progress docs to /processing', async () => {
+    const listDocsSpy = vi.spyOn(documentsApi, 'listDocuments').mockResolvedValue({
+      items: [
+        {
+          id: 'doc-2',
+          title: 'Queued Spec',
+          original_filename: 'queued.pdf',
+          file_size_bytes: 51200,
+          duration_seconds: 0,
+          source_type: 'UPLOAD',
+          item_type: 'DOCUMENT',
+          mime_type: 'application/pdf',
+          status: RecordingStatus.EXTRACTING,
+          selected_template: 'GENERAL',
+          output_language: 'en',
+          created_at: '2026-10-06T11:00:00Z',
+          updated_at: '2026-10-06T11:00:00Z',
+        },
+      ],
+      pagination: {
+        page: 1,
+        limit: 12,
+        totalItems: 1,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPrevPage: false,
+      },
+    });
     const apiSpy = vi.spyOn(apiClient, 'apiFetch').mockImplementation(async (url: string) => {
       if (url === '/api/auth/me') {
         const res: ApiResponse<UserProfileResponse> = {
@@ -616,8 +648,11 @@ describe('DashboardPage', () => {
 
     fireEvent.click(screen.getByTestId('item-type-filter-document'));
     await waitFor(() => {
-      expect(apiSpy).toHaveBeenCalledWith(expect.stringContaining('item_type=DOCUMENT'));
+      expect(listDocsSpy).toHaveBeenCalled();
     });
+
+    const queuedLink = (await screen.findByText('Queued Spec')).closest('a');
+    expect(queuedLink).toHaveAttribute('href', '/documents/doc-2/processing');
 
     fireEvent.click(screen.getByTestId('item-type-filter-recording'));
     await waitFor(() => {
@@ -625,7 +660,7 @@ describe('DashboardPage', () => {
     });
   });
 
-  it('opens unified upload dialog when clicking New Recording button', async () => {
+  it('opens audio/video-only upload dialog when clicking New Recording button', async () => {
     vi.spyOn(apiClient, 'apiFetch').mockImplementation(async (url: string) => {
       if (url === '/api/auth/me') {
         const res: ApiResponse<UserProfileResponse> = {
@@ -661,7 +696,7 @@ describe('DashboardPage', () => {
     fireEvent.click(uploadBtn);
 
     expect(await screen.findByTestId('dashboard-upload-dialog')).toBeInTheDocument();
-    expect(screen.getByText('.pdf')).toBeInTheDocument();
+    expect(screen.queryByText('.pdf')).not.toBeInTheDocument();
   });
 });
 

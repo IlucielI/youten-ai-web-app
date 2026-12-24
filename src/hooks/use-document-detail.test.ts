@@ -6,8 +6,9 @@ import * as documentsApi from '@/lib/documents-api';
 import { RecordingStatus } from '@/server/constants';
 
 const mockPush = vi.fn();
+const mockReplace = vi.fn();
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => ({ push: mockPush, replace: mockReplace }),
 }));
 
 vi.mock('@/locales', () => ({
@@ -180,5 +181,30 @@ describe('useDocumentDetail', () => {
     );
     expect(retrySpy).toHaveBeenCalledWith('doc-3', undefined);
     expect(deleteSpy).toHaveBeenCalledWith('doc-3', undefined);
+  });
+
+  it('redirects to /recordings/[id] when /api/documents/[id] returns 404 and item is a recording', async () => {
+    vi.spyOn(documentsApi, 'getDocumentDetail').mockRejectedValue(
+      new apiClient.ApiClientError(404, 'NOT_FOUND', 'Not found')
+    );
+    vi.spyOn(apiClient, 'apiFetch').mockImplementation(async (url: string) => {
+      if (url === '/api/recordings/rec-9') {
+        return {
+          status: 'success',
+          data: {
+            id: 'rec-9',
+            item_type: 'RECORDING',
+            status: RecordingStatus.COMPLETED,
+          },
+        } as never;
+      }
+      return { status: 'success', data: null } as never;
+    });
+
+    renderHook(() => useDocumentDetail('rec-9'));
+
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith('/recordings/rec-9');
+    });
   });
 });

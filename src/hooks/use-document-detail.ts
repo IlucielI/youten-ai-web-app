@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { apiFetch } from '@/lib/api-client';
+import { apiFetch, ApiClientError } from '@/lib/api-client';
 import {
   activateDocumentSummary,
   deleteDocument,
@@ -24,7 +24,7 @@ import { useTokenStore } from '@/stores/token.store';
 import { usePermissions } from '@/hooks/use-permissions';
 import { RecordingStatus, ChatRole } from '@/server/constants';
 import { TemplateKey } from '@/server/constants/template.constant';
-import { ExportFormat } from '@/server/constants/recording.constant';
+import { ExportFormat, ItemType } from '@/server/constants/recording.constant';
 import type { ApiResponse } from '@/server/dtos/response.dto';
 import type { RecordingDetailDto } from '@/server/schemas/recording.schema';
 import type { SummaryData } from '@/components/organisms/summary-viewer';
@@ -321,11 +321,35 @@ export function useDocumentDetail(documentId: string) {
         }
       } catch (err: unknown) {
         if (!isMountedRef.current) return;
-        setIsLoading(false);
         if (isPostSseRefetch) {
+          setIsLoading(false);
           scheduleFallbackPoll();
           return;
         }
+
+        const isNotFound = err instanceof ApiClientError && err.status === 404;
+        if (isNotFound) {
+          try {
+            const recRes = await apiFetch<ApiResponse<RecordingDetailDto>>(
+              `/api/recordings/${documentId}`,
+              { headers: ownershipToken ? { 'x-ownership-token': ownershipToken } : undefined }
+            );
+            if (isMountedRef.current && recRes?.data && recRes.data.item_type !== ItemType.DOCUMENT) {
+              const isTerminal =
+                recRes.data.status === RecordingStatus.COMPLETED ||
+                recRes.data.status === RecordingStatus.FAILED;
+              routerRef.current.replace(
+                isTerminal ? `/recordings/${documentId}` : `/recordings/${documentId}/processing`
+              );
+              return;
+            }
+          } catch {
+            // Fall through to standard not-found error
+          }
+        }
+
+        if (!isMountedRef.current) return;
+        setIsLoading(false);
         const msg =
           err instanceof Error
             ? err.message
