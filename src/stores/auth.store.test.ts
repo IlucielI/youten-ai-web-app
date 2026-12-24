@@ -169,4 +169,130 @@ describe('AuthStore', () => {
     expect(useWorkspaceStore.getState().activeWorkspace).toBeNull();
     expect(useWorkspaceStore.getState().isInitialized).toBe(false);
   });
+
+  it('deduplicates concurrent ensureAuthUser calls and caches initialized result until reset/logout', async () => {
+    const mockUser: UserProfileResponse = {
+      id: 'user-1',
+      email: 'bayu@youten.ai',
+      full_name: 'Bayu',
+      status: 'active',
+      role_id: 'role-1',
+      role_code: 'PRO',
+      role_name: 'Pro Member',
+      permissions: ['recordings:*'],
+      daily_quota: 9999,
+      quota_used_today: 0,
+      quota_remaining: 9999,
+      email_verified: true,
+      created_at: new Date().toISOString(),
+    };
+
+    const apiSpy = vi.spyOn(apiClient, 'apiFetch').mockResolvedValue({
+      status: ResponseStatus.SUCCESS,
+      code: ResponseCode.SUCCESS,
+      message: 'OK',
+      data: mockUser,
+      timestamp: new Date().toISOString(),
+    });
+
+    // 5 concurrent callers should only trigger 1 /api/auth/me request
+    const results = await Promise.all([
+      useAuthStore.getState().ensureAuthUser(),
+      useAuthStore.getState().ensureAuthUser(),
+      useAuthStore.getState().ensureAuthUser(),
+      useAuthStore.getState().ensureAuthUser(),
+      useAuthStore.getState().ensureAuthUser(),
+    ]);
+
+    expect(apiSpy).toHaveBeenCalledTimes(1);
+    expect(results.every((r) => r?.id === 'user-1')).toBe(true);
+
+    // Subsequent call after initialization uses cached user without fetching
+    const cached = await useAuthStore.getState().ensureAuthUser();
+    expect(cached).toEqual(mockUser);
+    expect(apiSpy).toHaveBeenCalledTimes(1);
+
+    // Reset clears initialized state so next ensureAuthUser fetches again
+    useAuthStore.getState().reset();
+    await useAuthStore.getState().ensureAuthUser();
+    expect(apiSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('guards in-flight ensureAuthUser against stale overwrite when logout() or reset() runs mid-flight', async () => {
+    const mockUser: UserProfileResponse = {
+      id: 'user-1',
+      email: 'bayu@youten.ai',
+      full_name: 'Bayu',
+      status: 'active',
+      role_id: 'role-1',
+      role_code: 'PRO',
+      role_name: 'Pro Member',
+      permissions: ['recordings:*'],
+      daily_quota: 9999,
+      quota_used_today: 0,
+      quota_remaining: 9999,
+      email_verified: true,
+      created_at: new Date().toISOString(),
+    };
+
+    let resolveMe!: (value: unknown) => void;
+    vi.spyOn(apiClient, 'apiFetch').mockImplementation((url: string) => {
+      if (url === '/api/auth/me') {
+        return new Promise((resolve) => {
+          resolveMe = resolve;
+        }) as ReturnType<typeof apiClient.apiFetch>;
+      }
+      return Promise.resolve({
+        status: ResponseStatus.SUCCESS,
+        code: ResponseCode.SUCCESS,
+        message: 'OK',
+        timestamp: new Date().toISOString(),
+      }) as ReturnType<typeof apiClient.apiFetch>;
+    });
+
+    const pendingEnsure = useAuthStore.getState().ensureAuthUser();
+    await useAuthStore.getState().logout();
+
+    expect(useAuthStore.getState().user).toBeNull();
+    expect(useAuthStore.getState().isLoading).toBe(false);
+
+    resolveMe({
+      status: ResponseStatus.SUCCESS,
+      code: ResponseCode.SUCCESS,
+      message: 'OK',
+      data: mockUser,
+      timestamp: new Date().toISOString(),
+    });
+    const resultAfterLogout = await pendingEnsure;
+
+    expect(resultAfterLogout).toBeNull();
+    expect(useAuthStore.getState().user).toBeNull();
+    expect(useAuthStore.getState().isLoading).toBe(false);
+
+    // Also verify reset() mid-flight prevents stale overwrite
+    useAuthStore.getState().reset();
+    let resolveMeSecond!: (value: unknown) => void;
+    vi.spyOn(apiClient, 'apiFetch').mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveMeSecond = resolve;
+        }) as ReturnType<typeof apiClient.apiFetch>
+    );
+
+    const pendingSecond = useAuthStore.getState().ensureAuthUser();
+    useAuthStore.getState().reset();
+
+    resolveMeSecond({
+      status: ResponseStatus.SUCCESS,
+      code: ResponseCode.SUCCESS,
+      message: 'OK',
+      data: mockUser,
+      timestamp: new Date().toISOString(),
+    });
+    await pendingSecond;
+
+    expect(useAuthStore.getState().user).toBeNull();
+    expect(useAuthStore.getState().isInitialized).toBe(false);
+    expect(useAuthStore.getState().isLoading).toBe(false);
+  });
 });

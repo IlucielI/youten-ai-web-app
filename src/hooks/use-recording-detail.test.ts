@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { useRecordingDetail } from './use-recording-detail';
 import * as apiClient from '@/lib/api-client';
-import * as exportLib from '@/lib/export-recording';
 import { RecordingStatus } from '@/server/constants';
 import type { VideoKeyframeDTO } from '@/server/dtos/recording.dto';
 
@@ -49,8 +48,7 @@ describe('useRecordingDetail keyframes integration', () => {
     vi.restoreAllMocks();
   });
 
-  it('fetches keyframes with x-ownership-token once completed recording loads', async () => {
-    vi.spyOn(exportLib, 'getStoredGuestToken').mockReturnValue('guest-tok-123');
+  it('fetches keyframes once completed recording loads', async () => {
     const apiSpy = vi.spyOn(apiClient, 'apiFetch').mockImplementation(async (url: string) => {
       if (url === '/api/recordings/rec-1') {
         return { status: 'success', code: 'OK', message: 'ok', data: mockRecordingPayload };
@@ -70,13 +68,10 @@ describe('useRecordingDetail keyframes integration', () => {
     });
 
     expect(result.current.keyframes[0].id).toBe('kf-1');
-    expect(apiSpy).toHaveBeenCalledWith('/api/recordings/rec-1/keyframes', {
-      headers: { 'x-ownership-token': 'guest-tok-123' },
-    });
+    expect(apiSpy).toHaveBeenCalledWith('/api/recordings/rec-1/keyframes');
   });
 
   it('degrades gracefully to empty keyframes array when keyframes API fails', async () => {
-    vi.spyOn(exportLib, 'getStoredGuestToken').mockReturnValue('');
     vi.spyOn(apiClient, 'apiFetch').mockImplementation(async (url: string) => {
       if (url === '/api/recordings/rec-1') {
         return { status: 'success', code: 'OK', message: 'ok', data: mockRecordingPayload };

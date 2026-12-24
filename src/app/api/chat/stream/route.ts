@@ -1,6 +1,10 @@
-import { env, isTest } from '@/server/config';
 import { StreamWorkspaceChatSchema } from '@/server/schemas/workspace-chat.schema';
-import { resolveBffStreamAuth, unauthorizedRefreshResponse } from '@/server/utils/stream-auth';
+import {
+  JSON_HEADERS,
+  proxySsePostUpstream,
+  shouldProxyUpstream,
+  SSE_HEADERS,
+} from '@/server/utils/bff-stream-proxy';
 
 export async function POST(req: Request) {
   let bodyJson: unknown;
@@ -9,7 +13,7 @@ export async function POST(req: Request) {
   } catch {
     return new Response(JSON.stringify({ error: 'Invalid JSON body' }), {
       status: 400,
-      headers: { 'Content-Type': 'application/json' },
+      headers: JSON_HEADERS,
     });
   }
 
@@ -19,70 +23,24 @@ export async function POST(req: Request) {
       JSON.stringify({ error: parsed.error.issues[0]?.message || 'Validation error' }),
       {
         status: 400,
-        headers: { 'Content-Type': 'application/json' },
+        headers: JSON_HEADERS,
       }
     );
   }
 
   // Upstream Core API real-time SSE streaming (when not in mock/test mode and CORE_API_URL is configured)
-  if (!isTest && !env.MOCK_CORE_API && env.CORE_API_URL) {
-    const upstreamUrl = `${env.CORE_API_URL.replace(/\/$/, '')}/v1/chat/stream`;
-
-    const { headers: authHeaders, requiresRefresh } = await resolveBffStreamAuth({
-      req,
-      allowAnon: true,
+  if (shouldProxyUpstream()) {
+    return proxySsePostUpstream(req, {
+      upstreamPath: '/v1/chat/stream',
+      body: {
+        question: parsed.data.query,
+        query: parsed.data.query,
+        session_id: parsed.data.session_id,
+        folder_id: parsed.data.folder_id,
+      },
+      errorFallback: 'Gagal terhubung ke layanan chat',
+      logLabel: '[Stream Chat Upstream Error]',
     });
-    if (requiresRefresh) {
-      return unauthorizedRefreshResponse();
-    }
-
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-      Accept: 'text/event-stream',
-      ...authHeaders,
-    };
-
-    try {
-      const upstreamRes = await fetch(upstreamUrl, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          question: parsed.data.query,
-          query: parsed.data.query,
-          session_id: parsed.data.session_id,
-          folder_id: parsed.data.folder_id,
-        }),
-        signal: req.signal,
-      });
-
-      if (!upstreamRes.ok) {
-        const errorText = await upstreamRes.text().catch(() => '');
-        console.error('[Stream Chat Upstream Error]', upstreamRes.status, errorText);
-        return new Response(
-          errorText || JSON.stringify({ error: 'Gagal terhubung ke layanan chat' }),
-          {
-            status: upstreamRes.status,
-            headers: { 'Content-Type': 'application/json' },
-          }
-        );
-      }
-
-      return new Response(upstreamRes.body, {
-        status: 200,
-        headers: {
-          'Content-Type': 'text/event-stream',
-          'Cache-Control': 'no-cache, no-transform',
-          Connection: 'keep-alive',
-          'X-Accel-Buffering': 'no',
-        },
-      });
-    } catch (err) {
-      const errorMsg = err instanceof Error ? err.message : 'Upstream error';
-      return new Response(JSON.stringify({ error: errorMsg }), {
-        status: 502,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    }
   }
 
   // Simulated SSE stream for test or mock mode
@@ -125,11 +83,7 @@ export async function POST(req: Request) {
 
   return new Response(stream, {
     status: 200,
-    headers: {
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache, no-transform',
-      Connection: 'keep-alive',
-    },
+    headers: SSE_HEADERS,
   });
 }
 

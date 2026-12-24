@@ -54,22 +54,16 @@ export function useSettingsProfile() {
   useEffect(() => {
     void useWorkspaceStore.getState().fetchWorkspaces();
     let isMounted = true;
-    apiFetch<ApiResponse<UserProfileResponse>>('/api/auth/me')
-      .then((res) => {
+    useAuthStore
+      .getState()
+      .ensureAuthUser()
+      .then((authUser) => {
         if (!isMounted) return;
-        if (res && res.data) {
-          setUser(res.data);
-          useAuthStore.getState().setUser(res.data);
-          setFullName(res.data.full_name || '');
+        if (authUser) {
+          setUser(authUser);
+          setFullName(authUser.full_name || '');
           setAuthLoading(false);
         } else {
-          useAuthStore.getState().setUser(null);
-          router.push('/login?redirect=/settings');
-        }
-      })
-      .catch(() => {
-        if (isMounted) {
-          useAuthStore.getState().setUser(null);
           router.push('/login?redirect=/settings');
         }
       });

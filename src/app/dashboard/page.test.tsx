@@ -10,6 +10,7 @@ import { RecordingListItemDTO } from '@/server/dtos/recording.dto';
 import { RecordingStatus } from '@/server/constants/recording.constant';
 import { toast } from 'sonner';
 import { useWorkspaceStore } from '@/stores/workspace.store';
+import { useAuthStore } from '@/stores/auth.store';
 
 const mockPush = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -72,6 +73,7 @@ describe('DashboardPage', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    useAuthStore.setState({ user: null, isLoading: false, isInitialized: false });
   });
 
   afterEach(() => {

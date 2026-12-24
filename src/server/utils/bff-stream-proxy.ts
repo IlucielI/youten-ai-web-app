@@ -12,14 +12,14 @@ import { resolveBffStreamAuth, unauthorizedRefreshResponse } from './stream-auth
 const SHARE_TOKEN_HEADER = 'x-share-token';
 const SAFE_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
 
-const SSE_HEADERS: Record<string, string> = {
+export const SSE_HEADERS: Record<string, string> = {
   'Content-Type': 'text/event-stream',
   'Cache-Control': 'no-cache, no-transform',
   Connection: 'keep-alive',
   'X-Accel-Buffering': 'no',
 };
 
-const JSON_HEADERS: Record<string, string> = {
+export const JSON_HEADERS: Record<string, string> = {
   'Content-Type': 'application/json',
 };
 
@@ -84,7 +84,7 @@ function extractChatTokens(req: Request, bodyToken?: string, bodyShareToken?: st
   return { token, shareToken };
 }
 
-function shouldProxyUpstream(): boolean {
+export function shouldProxyUpstream(): boolean {
   return Boolean(!isTest && !env.MOCK_CORE_API && env.CORE_API_URL);
 }
 
@@ -330,22 +330,24 @@ export async function handleChatSsePost(
   return new Response(stream, { status: 200, headers: SSE_HEADERS });
 }
 
-async function proxyChatPostUpstream(
+export interface SsePostProxyOptions {
+  upstreamPath: string;
+  body: unknown;
+  token?: string;
+  shareToken?: string;
+  errorFallback?: string;
+  logLabel?: string;
+}
+
+export async function proxySsePostUpstream(
   req: Request,
-  options: ChatSsePostOptions,
-  data: {
-    message: string;
-    conversation_history?: unknown;
-    session_id?: string;
-  },
-  token?: string,
-  shareToken?: string
+  options: SsePostProxyOptions
 ): Promise<Response> {
   const { headers, errorResponse } = await buildUpstreamProxyHeaders(
     req,
     'text/event-stream',
-    token,
-    shareToken,
+    options.token,
+    options.shareToken,
     'application/json'
   );
   if (errorResponse) {
@@ -356,22 +358,19 @@ async function proxyChatPostUpstream(
     const upstreamRes = await fetch(buildUpstreamUrl(options.upstreamPath), {
       method: 'POST',
       headers,
-      body: JSON.stringify({
-        message: data.message,
-        conversation_history: data.conversation_history,
-        ownership_token: token,
-        session_id: data.session_id,
-        share_token: shareToken,
-      }),
+      body: JSON.stringify(options.body),
       signal: req.signal,
     });
 
     if (!upstreamRes.ok) {
       const errorText = await upstreamRes.text().catch(() => '');
+      if (options.logLabel) {
+        console.error(options.logLabel, upstreamRes.status, errorText);
+      }
       return new Response(
         errorText ||
           JSON.stringify({
-            error: options.upstreamErrorFallback || 'Gagal terhubung ke layanan chat',
+            error: options.errorFallback || 'Gagal terhubung ke layanan chat',
           }),
         { status: upstreamRes.status, headers: JSON_HEADERS }
       );
@@ -385,6 +384,32 @@ async function proxyChatPostUpstream(
       headers: JSON_HEADERS,
     });
   }
+}
+
+async function proxyChatPostUpstream(
+  req: Request,
+  options: ChatSsePostOptions,
+  data: {
+    message: string;
+    conversation_history?: unknown;
+    session_id?: string;
+  },
+  token?: string,
+  shareToken?: string
+): Promise<Response> {
+  return proxySsePostUpstream(req, {
+    upstreamPath: options.upstreamPath,
+    body: {
+      message: data.message,
+      conversation_history: data.conversation_history,
+      ownership_token: token,
+      session_id: data.session_id,
+      share_token: shareToken,
+    },
+    token,
+    shareToken,
+    errorFallback: options.upstreamErrorFallback,
+  });
 }
 
 export async function handleChatHistoryGet(

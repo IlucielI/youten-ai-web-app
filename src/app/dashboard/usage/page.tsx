@@ -6,7 +6,7 @@ import { Navbar } from '@/components/organisms/navbar';
 import { Footer } from '@/components/organisms/footer';
 import { UsageDashboard } from '@/components/organisms/usage-dashboard';
 import { apiFetch } from '@/lib/api-client';
-import { ApiResponse, UserProfileResponse } from '@/server/dtos';
+import { UserProfileResponse } from '@/server/dtos';
 import { useAuthStore } from '@/stores/auth.store';
 import { useTranslation } from '@/locales';
 
@@ -20,15 +20,13 @@ export default function DashboardUsagePage() {
     let active = true;
     async function verifyAuth() {
       try {
-        const res = await apiFetch<ApiResponse<UserProfileResponse>>('/api/auth/me');
+        const authUser = await useAuthStore.getState().ensureAuthUser();
         if (!active) return;
-        if (res.data) {
-          setUser(res.data);
-          useAuthStore.getState().setUser(res.data);
+        if (authUser) {
+          setUser(authUser);
+        } else {
+          router.push('/login');
         }
-      } catch {
-        if (!active) return;
-        router.push('/login');
       } finally {
         if (active) setAuthLoading(false);
       }
